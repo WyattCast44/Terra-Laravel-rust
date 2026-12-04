@@ -18,14 +18,20 @@ path = "src/main.rs"
 [dependencies]
 # Pinned to the beta the proof of concept was built against. Releases before
 # 1.0 may break APIs, so upgrade deliberately (see UPGRADE.md in the crate).
-# Postgres serves the hosted app, SQLite the packaged desktop app.
+# The hosted app uses whichever database Laravel Cloud attaches (MySQL or
+# Postgres); the packaged desktop app uses SQLite. All three drivers are
+# compiled in, and `DATABASE_URL`'s scheme picks one at runtime.
 laravel-rust = { version = "=0.2.0", default-features = false, features = [
     "minijinja",
+    "database-mysql",
     "database-postgres",
     "database-sqlite",
 ] }
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
+
+[dev-dependencies]
+serde_json = "1"
 
 [profile.release]
 codegen-units = 1

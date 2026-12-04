@@ -3398,6 +3398,7 @@ version = "0.1.0"
 dependencies = [
  "laravel-rust",
  "serde",
+ "serde_json",
  "tracing",
 ]
 
