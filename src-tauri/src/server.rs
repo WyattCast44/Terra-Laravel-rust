@@ -5,8 +5,35 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, ChildStdin, Command, Output, Stdio};
 use std::time::{Duration, Instant};
+
+/// The variables the server keeps from the app's environment. Everything
+/// else is cleared, so a stray `DATABASE_URL` can't point it elsewhere.
+/// Windows programs need their system variables: without `SystemRoot`,
+/// for one, networking can fail to start.
+#[cfg(unix)]
+const INHERITED: &[&str] = &["HOME", "PATH", "TMPDIR", "USER", "LANG"];
+#[cfg(windows)]
+const INHERITED: &[&str] = &[
+    "PATH",
+    "PATHEXT",
+    "SystemRoot",
+    "SystemDrive",
+    "windir",
+    "ComSpec",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "USERNAME",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "ProgramData",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+];
 
 /// How long the server may take to answer `/up` after it starts.
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -24,7 +51,8 @@ pub struct Paths {
     /// The server's base path: `public/` and `resources/views/`, inside the
     /// app bundle and read-only.
     pub base: PathBuf,
-    /// The app's data directory: `~/Library/Application Support/Terra`.
+    /// The app's data directory: `~/Library/Application Support/Terra` on
+    /// macOS, `%LOCALAPPDATA%\dev.terra.desktop` on Windows.
     pub data: PathBuf,
 }
 
@@ -81,6 +109,9 @@ impl Failure {
 /// A running server.
 pub struct Server {
     child: Child,
+    /// The write end of the server's stdin. The server exits when it closes
+    /// (see `exit_with_parent` in the server's `main.rs`).
+    stdin: Option<ChildStdin>,
     port: u16,
     /// Whether this launch created the database, so no account exists yet.
     pub first_run: bool,
@@ -97,14 +128,19 @@ impl Server {
         self.child.try_wait().ok().flatten()
     }
 
-    /// Stop the server: ask it to finish in-flight requests, then kill it if it
-    /// hasn't exited in time.
+    /// Stop the server, then kill it if it hasn't exited in time. On macOS,
+    /// `SIGTERM` lets it finish in-flight requests. Windows has no such signal,
+    /// so there the app closes the server's stdin, which it exits on.
     pub fn stop(mut self) {
         if self.exited().is_some() {
             return;
         }
 
-        terminate(&self.child);
+        if cfg!(unix) {
+            terminate(&self.child);
+        } else {
+            drop(self.stdin.take());
+        }
 
         let deadline = Instant::now() + STOP_TIMEOUT;
         while Instant::now() < deadline {
@@ -178,8 +214,9 @@ pub fn start(paths: &Paths) -> Result<Server, Failure> {
         .details(error)
     })?;
 
-    let child = command(paths, &key, Some(port))
-        .stdin(Stdio::null())
+    let mut child = command(paths, &key, Some(port))
+        .env("TERRA_EXIT_ON_STDIN_CLOSE", "1")
+        .stdin(Stdio::piped())
         .stdout(
             log.try_clone()
                 .map_err(|e| Failure::new("Terra couldn't start its server.").details(e))?,
@@ -188,8 +225,10 @@ pub fn start(paths: &Paths) -> Result<Server, Failure> {
         .spawn()
         .map_err(|error| Failure::new("Terra couldn't start its server.").details(error))?;
 
+    let stdin = child.stdin.take();
     let mut server = Server {
         child,
+        stdin,
         port,
         first_run,
     };
@@ -314,10 +353,19 @@ fn command(paths: &Paths, key: &str, port: Option<u16>) -> Command {
     let mut command = Command::new(&paths.sidecar);
     command.env_clear();
 
-    for name in ["HOME", "PATH", "TMPDIR", "USER", "LANG"] {
+    for name in INHERITED {
         if let Some(value) = std::env::var_os(name) {
             command.env(name, value);
         }
+    }
+
+    // The server is a console program; without this, Windows opens a
+    // console window for it next to the app.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
     }
 
     let port = port.unwrap_or(0);
@@ -340,8 +388,7 @@ fn command(paths: &Paths, key: &str, port: Option<u16>) -> Command {
         .env("ARCHIVE_PATH", paths.archives())
         .env("REGISTRATION_ENABLED", "true")
         .env("TILE_FOLDERS_ENABLED", "true")
-        .env("TILE_FOLDER", paths.tiles())
-        .env("TERRA_PARENT_PID", std::process::id().to_string());
+        .env("TILE_FOLDER", paths.tiles());
 
     if !key.is_empty() {
         command.env("APP_KEY", key);
@@ -353,9 +400,14 @@ fn command(paths: &Paths, key: &str, port: Option<u16>) -> Command {
 /// A SQLite URL for a path such as `…/Application Support/Terra/terra.sqlite`.
 /// The space is percent-encoded so the URL stays valid.
 fn sqlite_url(path: &Path) -> String {
+    // The driver percent-decodes what follows `sqlite://` and uses it as a
+    // path, so `C:\Users\…` works as is on Windows. Only `%`, `?` and `#`
+    // must be encoded; spaces are encoded for readability.
     let path = path
         .to_string_lossy()
         .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23")
         .replace(' ', "%20");
     format!("sqlite://{path}?mode=rwc")
 }

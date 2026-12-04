@@ -6,8 +6,8 @@
     "identifier": "dev.terra.desktop",
     "build": {
         "frontendDist": "./ui",
-        "beforeDevCommand": "sh scripts/prepare-sidecar.sh debug",
-        "beforeBuildCommand": "sh scripts/prepare-sidecar.sh release"
+        "beforeDevCommand": "node scripts/prepare-sidecar.mjs debug",
+        "beforeBuildCommand": "node scripts/prepare-sidecar.mjs release"
     },
     "app": {
         "windows": [],

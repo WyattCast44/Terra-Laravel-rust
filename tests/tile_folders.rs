@@ -64,7 +64,16 @@ fn own_folder(name: &str) -> PathBuf {
 }
 
 fn id_of(path: &Path) -> String {
-    tiles::id_for(&fs::canonicalize(path).unwrap())
+    tiles::id_for(&tiles::resolve(path))
+}
+
+/// A path that's absolute on this platform but doesn't exist.
+fn missing_folder() -> &'static str {
+    if cfg!(windows) {
+        r"C:\definitely\not\a\terra\folder"
+    } else {
+        "/definitely/not/a/terra/folder"
+    }
 }
 
 async fn user(email: &str) -> User {
@@ -169,7 +178,7 @@ async fn a_folder_can_be_added(app: Application) -> laravel::Result<()> {
     app.post("/tile-folders")
         .acting_as(&user)
         .from("/map")
-        .form([("path", "/definitely/not/a/terra/folder")])
+        .form([("path", missing_folder())])
         .await
         .assert_invalid_messages(&[("path", "There's no folder at")]);
 
@@ -190,7 +199,7 @@ async fn a_folder_can_be_added(app: Application) -> laravel::Result<()> {
     let saved = TileFolder::first_where(TileFolder::user_id.eq(user.id))
         .await?
         .unwrap();
-    assert_eq!(Path::new(&saved.path), fs::canonicalize(&folder)?);
+    assert_eq!(Path::new(&saved.path), tiles::resolve(&folder));
 
     let id = id_of(&folder.join("added.pmtiles"));
     app.get("/map")

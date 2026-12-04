@@ -86,6 +86,8 @@ pub async fn show(
             pmtiles,
             max_upload_bytes => archives::MAX_MEGABYTES * 1024 * 1024,
             tile_folders_enabled => folders_config.enabled,
+            file_manager => tile_folders::file_manager(),
+            folder_example => tile_folders::folder_example(),
             folders,
             folder_archives,
         },

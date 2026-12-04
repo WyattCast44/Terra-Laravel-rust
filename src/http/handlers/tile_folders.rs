@@ -169,7 +169,11 @@ pub async fn add(
 
     let path = expand_home(form.path.trim());
     if !path.is_absolute() {
-        invalid!(path => "Enter the folder's full path, starting with / or ~/.");
+        invalid!(path => if cfg!(windows) {
+            r"Enter the folder's full path, such as D:\Maps or ~\Maps."
+        } else {
+            "Enter the folder's full path, starting with / or ~/."
+        });
     }
     if !path.is_dir() {
         invalid!(path => format!("There's no folder at {}.", path.display()));
@@ -231,14 +235,38 @@ pub async fn remove(
     ))
 }
 
-/// `~/Maps` → `/Users/you/Maps`.
+/// `~/Maps` → `/Users/you/Maps`. On Windows, where the home folder is
+/// `USERPROFILE`, `~\Maps` → `C:\Users\you\Maps` too.
 fn expand_home(path: &str) -> PathBuf {
-    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
-        _ if path == "~" => std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_default(),
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
+    let rest = path.strip_prefix("~/").or_else(|| path.strip_prefix(r"~\"));
+
+    match (rest, home) {
+        (Some(rest), Some(home)) => home.join(rest),
+        (None, Some(home)) if path == "~" => home,
         _ => PathBuf::from(path),
+    }
+}
+
+/// What the map page calls the system file manager.
+pub fn file_manager() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Finder"
+    } else if cfg!(windows) {
+        "Explorer"
+    } else {
+        "the file manager"
+    }
+}
+
+/// An example path for the add-folder field.
+pub fn folder_example() -> &'static str {
+    if cfg!(windows) {
+        r"D:\Maps or ~\Maps"
+    } else {
+        "~/Maps or /Volumes/Tiles"
     }
 }
 

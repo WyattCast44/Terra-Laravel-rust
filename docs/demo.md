@@ -1,6 +1,8 @@
 # Step 5: the side-by-side demo
 
-This is the PRD's acceptance demo: the hosted app in a browser and the packaged macOS app next to it, built from the same source revision. Run it on the M3 Pro, then fill in the [record](#record) at the end, which the PRD asks for: the source revision, the macOS version, and any deployment or WebView issues.
+This is the PRD's acceptance demo: the hosted app in a browser and the packaged desktop app next to it, built from the same source revision. Run it on the M3 Pro, then fill in the [record](#record) at the end, which the PRD asks for: the source revision, the macOS version, and any deployment or WebView issues.
+
+Windows is now in scope too. Run checks 3 to 7 again on a Windows PC with the Windows installer from the same commit (see [On Windows](#on-windows)), and record it in the Windows column.
 
 It takes about 30 minutes, plus build and deploy time.
 
@@ -8,7 +10,7 @@ It takes about 30 minutes, plus build and deploy time.
 
 1. **Pick one commit**, normally the latest on `main`, and make sure the checkout on the Mac has no uncommitted changes (`git status`).
 2. **Deploy it to Laravel Cloud.** Note the deploy time and how long the build took.
-3. **Build the desktop app from it:** `npm ci && npm run desktop:build`, then drag `Terra.app` to Applications. Or run the **Desktop app (macOS)** workflow on that commit and install the zip (see [docs/desktop.md](desktop.md#opening-an-unsigned-app)). Note the build time.
+3. **Build the desktop app from it:** `npm ci && npm run desktop:build`, then drag `Terra.app` to Applications. Or run the **Desktop app** workflow on that commit and install the macOS zip (see [docs/desktop.md](desktop.md#opening-an-unsigned-app)). Note the build time.
 4. **Check both builds came from that commit.** Each shows its revision under the sign-in form and next to "Terra" on the map. Or run:
 
    ```shell
@@ -87,6 +89,34 @@ These follow the PRD's acceptance table in order. The last two are extras beyond
 
 Put the data folder from step 6 of "Before you start" back afterwards if you want your earlier data.
 
+## On Windows
+
+Build the installer from the same commit (`npm run desktop:build:windows`, or the workflow's Windows job), install it, then run checks 3 to 7. Translate as you go:
+
+- The data folder is `%LOCALAPPDATA%\dev.terra.desktop`.
+- Quit by closing the window.
+- Check the server has stopped with `tasklist | findstr terra-server`; it should print nothing.
+- **Show in Finder** reads **Show in Explorer**.
+- To go offline, turn on Airplane mode.
+
+Also check that no console window opens next to Terra.
+
+`scripts/demo-info.sh` is for macOS. On Windows, gather the record's details in PowerShell instead:
+
+```powershell
+# Windows version and build
+Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber
+# WebView2 runtime version
+(Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
+# The installed app's revision: find terra-server.exe, then ask it
+$server = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter terra-server.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+& $server.FullName terra:about
+# The hosted app's revision
+((Invoke-WebRequest https://<your-environment>.laravel.cloud/login -UseBasicParsing).Content -split '"') -match '^[0-9a-f]{12}' | Select-Object -First 1
+```
+
+If the WebView2 line prints nothing, look under `HKCU:` instead of `HKLM:`, or in **Settings → Apps** for "Microsoft Edge WebView2 Runtime".
+
 ## What to watch for
 
 These have only been checked in a Linux container so far:
@@ -119,25 +149,30 @@ Copy the output of `scripts/demo-info.sh` in under "Environment", then fill in t
 | macOS version | |
 | Mac | M3 Pro MacBook Pro |
 | WebKit version | |
+| Windows version and build | |
+| Windows PC | |
+| WebView2 version | |
 
 ### Results
 
-| Check | Result | Notes |
-| --- | --- | --- |
-| 1. Hosted sign-in and online map | | |
-| 2. Hosted PMTiles | | |
-| 3. Side by side | | |
-| 4. Desktop cold launch offline | | |
-| 5. Desktop first run offline | | |
-| 6. Tile folders | | |
-| 7. Failure handling | | |
+| Check | macOS | Windows | Notes |
+| --- | --- | --- | --- |
+| 1. Hosted sign-in and online map | | n/a | |
+| 2. Hosted PMTiles | | n/a | |
+| 3. Side by side | | | |
+| 4. Desktop cold launch offline | | | |
+| 5. Desktop first run offline | | | |
+| 6. Tile folders | | | |
+| 7. Failure handling | | | |
 
 ### Issues
 
 | Area | What happened | Workaround or fix |
 | --- | --- | --- |
 | Deployment | | |
-| WebView | | |
+| WebView (WKWebView) | | |
+| WebView (WebView2) | | |
+| Windows installer | | |
 | Other | | |
 
 ### Follow-ups

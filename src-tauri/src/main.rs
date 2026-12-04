@@ -168,7 +168,28 @@ fn paths(app: &AppHandle) -> Result<Paths, Failure> {
     Ok(Paths {
         sidecar,
         base: resolve(app.path().resource_dir(), "resources folder")?.join("server"),
-        data: resolve(app.path().data_dir(), "Application Support folder")?.join("Terra"),
+        data: data_dir(app)?,
+    })
+}
+
+/// Where the app keeps its key, database, archives, Tiles folder and log.
+///
+/// - macOS: `~/Library/Application Support/Terra`.
+/// - Windows: `%LOCALAPPDATA%\dev.terra.desktop`, the app's own local data
+///   folder. Local rather than roaming, since archives can be large, and
+///   apart from the install folder, so uninstalling keeps the data unless
+///   the user asks the uninstaller to remove it.
+fn data_dir(app: &AppHandle) -> Result<std::path::PathBuf, Failure> {
+    let path = if cfg!(windows) {
+        app.path().app_local_data_dir()
+    } else {
+        app.path().local_data_dir().map(|dir| dir.join("Terra"))
+    };
+
+    path.map_err(|error| Failure {
+        title: None,
+        message: "Terra couldn't find its data folder.".to_owned(),
+        details: Some(error.to_string()),
     })
 }
 

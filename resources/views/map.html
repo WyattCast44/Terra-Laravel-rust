@@ -51,7 +51,7 @@
                     <strong>{{ folder.name }}</strong>
                     {% if folder.watched %}<span class="badge">Watched</span>{% endif %}
                     <span class="spacer"></span>
-                    <button type="button" class="link desktop-only" data-reveal="{{ folder.path }}" hidden>Show in Finder</button>
+                    <button type="button" class="link desktop-only" data-reveal="{{ folder.path }}" hidden>Show in {{ file_manager }}</button>
                     {% if folder.id %}
                     <form method="POST" action="/tile-folders/{{ folder.id }}">
                         {{ csrf_field() }}
@@ -83,7 +83,7 @@
                 <label for="folder-path">Add a folder</label>
                 <div class="row">
                     <button type="button" id="choose-folder" class="desktop-only" hidden>Choose…</button>
-                    <input id="folder-path" name="path" value="{{ old("path") }}" placeholder="~/Maps or /Volumes/Tiles" autocomplete="off">
+                    <input id="folder-path" name="path" value="{{ old("path") }}" placeholder="{{ folder_example }}" autocomplete="off">
                     <button type="submit">Add</button>
                 </div>
                 {% if error("path") %}<p class="field-error">{{ error("path") }}</p>{% endif %}

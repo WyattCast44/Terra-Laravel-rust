@@ -287,7 +287,7 @@ if (tauri) {
     document.querySelectorAll<HTMLButtonElement>('[data-reveal]').forEach((button) =>
         button.addEventListener('click', () => {
             tauri.invoke('show_folder', { path: button.dataset.reveal }).catch(() => {
-                showError('That folder couldn’t be shown in Finder.');
+                showError('That folder couldn’t be opened.');
             });
         }),
     );

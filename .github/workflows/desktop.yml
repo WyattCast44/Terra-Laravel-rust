@@ -1,16 +1,24 @@
-# Builds Terra.app for Apple silicon from the chosen revision. Run it by hand
-# from the Actions tab; nothing triggers it automatically. The app is ad-hoc
-# signed, not notarized (see docs/desktop.md).
-name: Desktop app (macOS)
+# Builds the desktop app from the chosen revision: Terra.app for Apple
+# silicon Macs and a Windows x64 installer. Run it by hand from the Actions
+# tab; nothing triggers it automatically. Neither build is signed with a
+# publisher certificate (see docs/desktop.md).
+name: Desktop app
 
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: Which builds to make
+        type: choice
+        default: both
+        options: [both, macos, windows]
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  macos:
+    if: inputs.platforms != 'windows'
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -32,21 +40,67 @@ jobs:
             ~/.cargo/git
             target
             src-tauri/target
-          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+          key: desktop-macos-${{ hashFiles('Cargo.lock', 'src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
 
       - run: npm ci
 
-      # Builds the frontend and the server (scripts/prepare-sidecar.sh), then
+      # Builds the frontend and the server (scripts/prepare-sidecar.mjs), then
       # the app around them.
       - run: npm run tauri -- build --target aarch64-apple-darwin --bundles app
 
       - name: Zip the app
         run: |
           cd src-tauri/target/aarch64-apple-darwin/release/bundle/macos
-          ditto -c -k --keepParent Terra.app "$GITHUB_WORKSPACE/Terra-${GITHUB_SHA::7}-aarch64.zip"
+          ditto -c -k --keepParent Terra.app "$GITHUB_WORKSPACE/Terra-${GITHUB_SHA::7}-macos-aarch64.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Terra-${{ github.sha }}-aarch64
+          name: Terra-${{ github.sha }}-macos-aarch64
           path: Terra-*.zip
           if-no-files-found: error
+
+  windows:
+    if: inputs.platforms != 'macos'
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the Rust target
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            src-tauri/target
+          key: desktop-windows-${{ hashFiles('Cargo.lock', 'src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - run: npm ci
+
+      # Builds the frontend and the server, then the app and its NSIS
+      # installer. Tauri downloads NSIS itself.
+      - run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis
+
+      - name: Name the installer after the commit
+        shell: bash
+        run: |
+          cp src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe \
+             "Terra-${GITHUB_SHA::7}-windows-x64-setup.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Terra-${{ github.sha }}-windows-x64
+          path: Terra-*-setup.exe
+          if-no-files-found: error
+
+      # After the upload, so a failure here still leaves the installer to try.
+      - name: Server tests on Windows
+        run: cargo test --locked

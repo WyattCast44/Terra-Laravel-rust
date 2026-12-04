@@ -15,7 +15,7 @@ pub async fn pick_tile_folder(app: AppHandle) -> Option<String> {
         .dialog()
         .file()
         .set_title("Add a folder of PMTiles archives");
-    if let Some(home) = std::env::var_os("HOME") {
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
         dialog = dialog.set_directory(PathBuf::from(home));
     }
 

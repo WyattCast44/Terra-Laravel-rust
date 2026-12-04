@@ -1,6 +1,6 @@
 # Terra
 
-Terra is a proof of concept: one [Laravel Rust](https://laravel.com/rust/docs) application that serves a hosted web app on Laravel Cloud and an offline macOS app packaged with Tauri, from the same source revision.
+Terra is a proof of concept: one [Laravel Rust](https://laravel.com/rust/docs) application that serves a hosted web app on Laravel Cloud and offline desktop apps for macOS and Windows packaged with Tauri, all from the same source revision. Windows was added to the proof of concept's scope after the PRD.
 
 This revision covers build steps 1 to 4 of the PRD, and prepares step 5:
 
@@ -14,7 +14,7 @@ This revision covers build steps 1 to 4 of the PRD, and prepares step 5:
 - Everything needed to deploy to Laravel Cloud and to verify sign-in, storage and PMTiles there. See [docs/laravel-cloud.md](docs/laravel-cloud.md).
 
 - Each build shows the commit it came from (under the sign-in form, next to "Terra" on the map, and from `terra terra:about`), so the hosted and desktop apps can be matched. [docs/demo.md](docs/demo.md) is the step 5 runbook and record sheet, and `scripts/demo-info.sh` gathers the Mac's details and compares the two revisions.
-- A Tauri 2 app for Apple silicon Macs that bundles the same server as a sidecar, starts it on a free loopback port, keeps its data in `~/Library/Application Support/Terra`, and stops it on quit. See [docs/desktop.md](docs/desktop.md).
+- A Tauri 2 desktop app for Apple silicon Macs and x64 Windows that bundles the same server as a sidecar, starts it on a free loopback port, keeps its data in the user's local app data folder, and stops it on quit. See [docs/desktop.md](docs/desktop.md).
 
 ## Stack
 
@@ -26,7 +26,7 @@ This revision covers build steps 1 to 4 of the PRD, and prepares step 5:
 | Views | Server-rendered Jinja templates in `resources/views` |
 | Frontend | Vite 7, TypeScript, MapLibre GL JS 5 and `pmtiles` 4, all bundled locally into `public/build` |
 | PMTiles style | `protomaps-themes-base` 3.1.0 (light), which matches the fixture's basemap schema v3, with glyphs and sprites in `public/map-assets` |
-| Desktop | Tauri 2 with the Mac's WKWebView. The server runs as a sidecar (`src-tauri/`) |
+| Desktop | Tauri 2, with WKWebView on macOS and WebView2 on Windows. The server runs as a sidecar (`src-tauri/`) |
 | Archives | The `archives` disk: a local directory (`ARCHIVE_PATH`), or a Laravel Cloud bucket named `archives` |
 
 The starter app usually comes with Inertia and React. This proof of concept leaves them out: the sign-in page is a plain form, and the map is one TypeScript entry point. That keeps the offline bundle small and has no CDN dependencies.
@@ -67,15 +67,16 @@ Through Cargo, run them as `cargo run -- <command>`.
 
 ## Desktop app
 
-On an Apple silicon Mac with the Xcode Command Line Tools:
+Build each platform's app on that platform:
 
 ```shell
 npm ci
-npm run desktop:build    # Terra.app and a .dmg under src-tauri/target/aarch64-apple-darwin/release/bundle
-npm run desktop:dev      # or run it unbundled while working on it
+npm run desktop:build:mac        # on an Apple silicon Mac: Terra.app and a .dmg
+npm run desktop:build:windows    # on x64 Windows: a per-user installer
+npm run desktop:dev              # or run it unbundled while working on it
 ```
 
-[docs/desktop.md](docs/desktop.md) covers how it starts and stops, where it keeps data, building on GitHub instead, opening the unsigned app, and the verification checklist.
+The **Desktop app** workflow in GitHub Actions builds both from any commit. [docs/desktop.md](docs/desktop.md) covers prerequisites, how the app starts and stops, where it keeps data, opening the unsigned builds, and the verification checklist.
 
 ## Tests
 
@@ -95,15 +96,17 @@ The server tests use a SQLite database at `storage/testing.sqlite` and a fake `a
 
 Everything that differs between the hosted and the desktop builds comes from the environment. `.env.example` lists every variable. The main ones:
 
+The desktop data folder is `~/Library/Application Support/Terra` on macOS and `%LOCALAPPDATA%\dev.terra.desktop` on Windows.
+
 | Variable | Hosted (Laravel Cloud) | Desktop (Tauri) |
 | --- | --- | --- |
-| `APP_KEY` | Set by Cloud for each environment | Generated on first launch, stored in `Application Support/Terra/app.key` |
-| `DATABASE_URL` | The database Cloud attaches (MySQL or Postgres) | `sqlite://…/Application%20Support/Terra/terra.sqlite?mode=rwc` |
+| `APP_KEY` | Set by Cloud for each environment | Generated on first launch, stored as `app.key` in the data folder |
+| `DATABASE_URL` | The database Cloud attaches (MySQL or Postgres) | `terra.sqlite` in the data folder |
 | `SERVER_HOST` / `SERVER_PORT` | Set by Cloud | `127.0.0.1` and a free port the app picks at launch |
-| `ARCHIVE_PATH` | Not used: the `archives` bucket replaces the disk | `…/Application Support/Terra/archives` |
+| `ARCHIVE_PATH` | Not used: the `archives` bucket replaces the disk | `archives` in the data folder |
 | `MAP_ONLINE_TILES` | A raster tile URL template | The same |
 | `REGISTRATION_ENABLED` | `true` for open sign-ups, `false` to close them | `true` |
-| `TILE_FOLDERS_ENABLED` / `TILE_FOLDER` | Unset (off) | `true` / `…/Application Support/Terra/Tiles` |
+| `TILE_FOLDERS_ENABLED` / `TILE_FOLDER` | Unset (off) | `true` / `Tiles` in the data folder |
 
 The default online source is OpenStreetMap's standard tile server. That's fine for light testing under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Set `MAP_ONLINE_TILES` to another provider for anything heavier.
 

@@ -80,7 +80,25 @@ pub fn locate(id: &str) -> Option<Located> {
 
 /// A folder's resolved path, for comparing folders and checking requests.
 pub fn resolve(folder: &Path) -> PathBuf {
-    fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf())
+    fs::canonicalize(folder)
+        .map(plain)
+        .unwrap_or_else(|_| folder.to_path_buf())
+}
+
+/// On Windows, `canonicalize` returns extended-length paths such as
+/// `\\?\C:\Maps` and `\\?\UNC\server\share`. Turn them back into the
+/// ordinary `C:\Maps` and `\\server\share` that people recognise.
+pub fn plain(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else {
+        return path;
+    };
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
+    }
 }
 
 /// Find the PMTiles archives in a folder and its subfolders, read their
@@ -197,7 +215,9 @@ fn read(
     name: &str,
     relative: &str,
 ) -> Result<(FolderArchive, Located), String> {
-    let resolved = fs::canonicalize(path).map_err(|_| "This link points nowhere.".to_owned())?;
+    let resolved = fs::canonicalize(path)
+        .map(plain)
+        .map_err(|_| "This link points nowhere.".to_owned())?;
     let meta = fs::metadata(&resolved).map_err(|e| format!("It can't be read: {e}."))?;
     if !meta.is_file() {
         return Err("This isn't a file.".to_owned());
@@ -259,6 +279,22 @@ mod tests {
         assert_eq!(a, id_for(Path::new("/Users/demo/Tiles/firenze.pmtiles")));
         assert_ne!(a, id_for(Path::new("/Users/demo/Tiles/roma.pmtiles")));
         assert_eq!(a.len(), 16);
+    }
+
+    #[test]
+    fn extended_length_windows_paths_are_made_plain() {
+        assert_eq!(
+            plain(PathBuf::from(r"\\?\C:\Users\demo\Maps")),
+            PathBuf::from(r"C:\Users\demo\Maps")
+        );
+        assert_eq!(
+            plain(PathBuf::from(r"\\?\UNC\nas\tiles")),
+            PathBuf::from(r"\\nas\tiles")
+        );
+        assert_eq!(
+            plain(PathBuf::from("/Users/demo/Maps")),
+            PathBuf::from("/Users/demo/Maps")
+        );
     }
 
     #[test]

@@ -8,7 +8,9 @@
         "check": "tsc --noEmit",
         "tauri": "tauri",
         "desktop:dev": "tauri dev",
-        "desktop:build": "tauri build --target aarch64-apple-darwin"
+        "desktop:build": "tauri build",
+        "desktop:build:mac": "tauri build --target aarch64-apple-darwin",
+        "desktop:build:windows": "tauri build --target x86_64-pc-windows-msvc"
     },
     "dependencies": {
         "maplibre-gl": "^5.0.0",
