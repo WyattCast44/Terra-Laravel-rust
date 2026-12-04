@@ -6,7 +6,7 @@ This is step 2 of the PRD: deploy the minimal app early, then verify sign-in and
 
 1. In Laravel Cloud, create an application from the `WyattCast44/terra-laravel-rust` repository, on the `main` branch.
 2. Cloud detects Laravel Rust from `Cargo.toml`. The binary is named `terra`.
-3. Attach a **Postgres** database to the environment.
+3. Attach a database to the environment. MySQL and Postgres both work: the build compiles the `database-mysql`, `database-postgres` and `database-sqlite` drivers.
 4. Attach a **private** object storage bucket, and give its disk the name **`archives`**. Laravel registers it under that name, which replaces the local `archives` disk.
 
 ## 2. Build and deploy commands
@@ -35,14 +35,15 @@ Cloud sets `APP_KEY`, the listen address and the database connection. Add these:
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://<your-environment>.laravel.cloud
-DB_CONNECTION=postgres
 SESSION_DRIVER=database
 CACHE_STORE=database
 DEMO_USER_EMAIL=demo@terra.test
 DEMO_USER_PASSWORD=<a hosted-only password>
 ```
 
-If Cloud injects the database settings under different names, set `DATABASE_URL` to the database's connection URL. Keep the hosted `APP_KEY` and demo password separate from the desktop ones.
+Let Cloud set the database connection. If it injects the settings under other names, set `DATABASE_URL` to the database's connection URL (`mysql://…` or `postgres://…`). The URL's scheme picks the driver. Don't copy `DB_CONNECTION=sqlite` from `.env.example`.
+
+Keep the hosted `APP_KEY` and demo password separate from the desktop ones.
 
 ## 4. Verify
 
@@ -55,6 +56,11 @@ If Cloud injects the database settings under different names, set `DATABASE_URL`
 | Sign-out | Click **Sign out**, then open `/map` | Redirects to `/login` |
 | Storage works | Run `terra terra:storage-check --keep` from Cloud's command runner | "The archives disk works." |
 | Storage persists | Redeploy, then run `terra terra:storage-check --keep` again | "Found a probe from an earlier run" |
+| PMTiles import | On `/map`, import `tests/fixtures/firenze.pmtiles` | "Imported firenze.pmtiles." and the map frames Florence with street and place labels |
+| Invalid archive | Import `tests/fixtures/not-an-archive.pmtiles` | An error, then "Still using firenze.pmtiles." with the archive still selected |
+| Range reads | In the browser's network panel, watch the `/archives/{id}/file` requests | Every response is `206 Partial Content` with a `Content-Range` header |
+| Archive persists | Redeploy, then sign in again | The map reopens on the PMTiles archive |
+| Local style assets | In the network panel, with the PMTiles source selected | Fonts and sprites load from `/map-assets` on the app's own host |
 
 Record the deployed commit, the build time, and any build or runtime issues. The PRD asks for them in step 5.
 
@@ -65,3 +71,11 @@ This revision was built and tested without access to Laravel Cloud. The release 
 - That Cloud's Rust builder honours `rust-toolchain.toml` (1.100.1). Laravel Rust needs 1.99 or later.
 - The database variable names Cloud injects for an attached Postgres database.
 - That the bucket's disk name in the dashboard registers as `archives`.
+- That Cloud's edge accepts the 6.6 MB upload. The app allows archives up to 512 MB, but a proxy in front of it may set a lower limit.
+- That range reads from the Cloud bucket return `206` through the app, as they do from a local disk.
+
+## Deploy history
+
+| Date | Result |
+| --- | --- |
+| 2026-12-04 | The first deploy failed: "Laravel Rust needs the [database-mysql] feature to connect to the attached database." Fixed by compiling in the `database-mysql` driver. Migrations, the demo account and the PMTiles import were then checked locally against MySQL 8.0. |

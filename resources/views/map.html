@@ -11,9 +11,21 @@
     <label class="source">
         <span>Basemap</span>
         <select id="source-select">
-            <option value="online" selected>Online</option>
+            <option value="online" {% if source == "online" %}selected{% endif %}>Online</option>
+            {% if archive %}
+            <option value="archive" {% if source == "archive" %}selected{% endif %}>PMTiles: {{ archive.name }}</option>
+            {% endif %}
         </select>
     </label>
+
+    <form class="import" method="POST" action="/archives" enctype="multipart/form-data">
+        {{ csrf_field() }}
+        <label class="file">
+            <span>{{ "Replace archive" if archive else "Import PMTiles" }}</span>
+            <input type="file" name="archive" accept=".pmtiles" required>
+        </label>
+        <button type="submit">Import</button>
+    </form>
 
     <span class="spacer"></span>
     <span class="muted user">{{ user.email }}</span>
@@ -23,10 +35,26 @@
     </form>
 </header>
 
+{% if error("archive") %}
+<p class="notice notice-error" role="alert">{{ error("archive") }}{% if archive %} Still using {{ archive.name }}.{% endif %}</p>
+{% elif session("status") %}
+<p class="notice" role="status">{{ session("status") }}</p>
+{% endif %}
+
 <p id="map-error" class="map-error" role="status" hidden></p>
 
 <div id="map"
      data-online-tiles="{{ map.online_tiles }}"
      data-online-attribution="{{ map.online_attribution }}"
-     data-online-max-zoom="{{ map.online_max_zoom }}"></div>
+     data-online-max-zoom="{{ map.online_max_zoom }}"
+     {% if archive %}
+     data-archive-url="/archives/{{ archive.id }}/file"
+     data-archive-type="{{ archive.tile_type }}"
+     data-archive-min-zoom="{{ archive.min_zoom }}"
+     data-archive-max-zoom="{{ archive.max_zoom }}"
+     data-archive-west="{{ archive.west }}"
+     data-archive-south="{{ archive.south }}"
+     data-archive-east="{{ archive.east }}"
+     data-archive-north="{{ archive.north }}"
+     {% endif %}></div>
 {% endblock %}

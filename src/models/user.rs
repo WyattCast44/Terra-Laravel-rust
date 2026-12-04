@@ -16,6 +16,10 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// `online`, or `archive` for the selected PMTiles archive.
+    #[default]
+    pub map_source: String,
+    pub selected_archive_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

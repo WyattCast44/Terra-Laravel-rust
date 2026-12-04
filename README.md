@@ -2,13 +2,16 @@
 
 Terra is a proof of concept: one [Laravel Rust](https://laravel.com/rust/docs) application that serves a hosted web app on Laravel Cloud and an offline macOS app packaged with Tauri, from the same source revision.
 
-This revision covers build steps 1 and 2 of the PRD:
+This revision covers build steps 1 to 3 of the PRD:
 
 - Session sign-in with a minimal server-rendered form. Guests are redirected to `/login`.
-- A protected MapLibre page at `/map` with one configured online raster source, pan and zoom, and a short error when that source is unavailable.
-- Everything needed to deploy to Laravel Cloud and to verify sign-in and the archive storage there. See [docs/laravel-cloud.md](docs/laravel-cloud.md).
+- A protected MapLibre page at `/map` with a basemap selector: one configured online raster source and the user's imported PMTiles archive. When the online source is unavailable, the page shows a short error and the archive stays selectable.
+- PMTiles import through the browser's file input. The server checks the archive's header before storing anything, so an invalid file is rejected and the previous archive and selection are kept. Each user keeps one archive, and their basemap choice is restored after a restart or redeploy.
+- Archive reads go through an authenticated route that answers HTTP range requests (`206 Partial Content`), so opening a map reads only the directory and tiles it needs.
+- The vector style's glyphs and sprites are served from `public/map-assets`. Once imported, the archive renders with no external requests.
+- Everything needed to deploy to Laravel Cloud and to verify sign-in, storage and PMTiles there. See [docs/laravel-cloud.md](docs/laravel-cloud.md).
 
-PMTiles import (step 3) and Tauri packaging (step 4) come next.
+Tauri packaging (step 4) comes next.
 
 ## Stack
 
@@ -16,9 +19,10 @@ PMTiles import (step 3) and Tauri packaging (step 4) come next.
 | --- | --- |
 | Backend | `laravel-rust` 0.2.0 beta, pinned exactly in `Cargo.toml` |
 | Rust | 1.100.1, pinned in `rust-toolchain.toml` (Laravel Rust needs 1.99+) |
-| Database | PostgreSQL when hosted, SQLite on the desktop. Both drivers are compiled in, and `DATABASE_URL` picks one. |
+| Database | Whatever Laravel Cloud attaches (MySQL or PostgreSQL) when hosted, SQLite on the desktop. All three drivers are compiled in, and `DATABASE_URL` picks one. |
 | Views | Server-rendered Jinja templates in `resources/views` |
-| Frontend | Vite 7, TypeScript and MapLibre GL JS 5, all bundled locally into `public/build` |
+| Frontend | Vite 7, TypeScript, MapLibre GL JS 5 and `pmtiles` 4, all bundled locally into `public/build` |
+| PMTiles style | `protomaps-themes-base` 3.1.0 (light), which matches the fixture's basemap schema v3, with glyphs and sprites in `public/map-assets` |
 | Archives | The `archives` disk: a local directory (`ARCHIVE_PATH`), or a Laravel Cloud bucket named `archives` |
 
 The starter app usually comes with Inertia and React. This proof of concept leaves them out: the sign-in page is a plain form, and the map is one TypeScript entry point. That keeps the offline bundle small and has no CDN dependencies.
@@ -39,6 +43,12 @@ cargo run                               # serves http://127.0.0.1:8000
 
 Sign in as `demo@terra.test` (or your `DEMO_USER_EMAIL`) and you land on the map.
 
+## The test archive
+
+`tests/fixtures/firenze.pmtiles` is the known-good archive both builds use: a 6.6 MB Protomaps basemap extract of Florence (vector tiles, zoom 0–15). Sign in, choose it under **Import PMTiles**, and the map switches to it. [tests/fixtures/README.md](tests/fixtures/README.md) gives its source and license.
+
+The archive uses Protomaps basemap schema v3, so the map renders it with the v3 style. That style draws labels, roads, buildings, land use and water, and only one icon (the town dot). POI icons would need a schema v4 archive and the current `@protomaps/basemaps` style, with its v4 sprites.
+
 ## Commands
 
 | Command | What it does |
@@ -56,7 +66,11 @@ Through Cargo, run them as `cargo run -- <command>`.
 cargo test
 ```
 
-The tests use a SQLite database at `storage/testing.sqlite`. They cover the health route, guest redirects, sign-in, a rejected password, the map page and sign-out.
+The tests use a SQLite database at `storage/testing.sqlite` and a fake `archives` disk. They cover:
+
+- sign-in: the health route, guest redirects, sign-in, a rejected password, the map page and sign-out
+- PMTiles: importing the fixture, rejecting an invalid file while keeping the previous selection, replacing an archive, `206` range reads, other users' archives returning `404`, and remembering the chosen source
+- the header validator's unit tests
 
 ## Configuration
 
@@ -65,7 +79,7 @@ Everything that differs between the hosted and the desktop builds comes from the
 | Variable | Hosted (Laravel Cloud) | Desktop (Tauri, step 4) |
 | --- | --- | --- |
 | `APP_KEY` | Set by Cloud for each environment | Generated on first launch, stored locally |
-| `DATABASE_URL` | Cloud Postgres | `sqlite://…/Application Support/Terra/terra.sqlite?mode=rwc` |
+| `DATABASE_URL` | The database Cloud attaches (MySQL or Postgres) | `sqlite://…/Application Support/Terra/terra.sqlite?mode=rwc` |
 | `SERVER_HOST` / `SERVER_PORT` | Set by Cloud | `127.0.0.1` and a free port Tauri picks |
 | `ARCHIVE_PATH` | Not used: the `archives` bucket replaces the disk | `…/Application Support/Terra/archives` |
 | `MAP_ONLINE_TILES` | A raster tile URL template | The same |

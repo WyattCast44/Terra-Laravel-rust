@@ -106,3 +106,16 @@ input.invalid { border-color: var(--danger); }
     color: #fff;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
 }
+
+.toolbar .import { display: flex; align-items: center; gap: 0.5rem; }
+.toolbar .import .file { display: flex; align-items: center; gap: 0.5rem; }
+.toolbar .import input[type="file"] { max-width: 15rem; padding: 0.3rem; }
+
+.notice {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+}
+
+.notice-error { color: var(--danger); }
