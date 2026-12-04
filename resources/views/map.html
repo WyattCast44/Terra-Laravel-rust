@@ -1,0 +1,32 @@
+{% extends "layouts.app" %}
+
+{% block title %}Map · Terra{% endblock %}
+{% block body_class %}page-map{% endblock %}
+{% block assets %}{{ vite("resources/js/map.ts") }}{% endblock %}
+
+{% block body %}
+<header class="toolbar">
+    <strong class="brand">Terra</strong>
+
+    <label class="source">
+        <span>Basemap</span>
+        <select id="source-select">
+            <option value="online" selected>Online</option>
+        </select>
+    </label>
+
+    <span class="spacer"></span>
+    <span class="muted user">{{ user.email }}</span>
+    <form method="POST" action="/logout">
+        {{ csrf_field() }}
+        <button type="submit" class="link">Sign out</button>
+    </form>
+</header>
+
+<p id="map-error" class="map-error" role="status" hidden></p>
+
+<div id="map"
+     data-online-tiles="{{ map.online_tiles }}"
+     data-online-attribution="{{ map.online_attribution }}"
+     data-online-max-zoom="{{ map.online_max_zoom }}"></div>
+{% endblock %}

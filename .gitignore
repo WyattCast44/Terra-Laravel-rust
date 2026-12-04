@@ -1,0 +1,14 @@
+/target
+/node_modules
+/public/build
+/public/hot
+/bootstrap/ssr
+.env
+.env.*
+!.env.example
+/storage/*.sqlite*
+/storage/app/*
+!/storage/app/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+.DS_Store

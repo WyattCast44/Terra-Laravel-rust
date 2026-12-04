@@ -1,0 +1,67 @@
+# Deploying Terra to Laravel Cloud
+
+This is step 2 of the PRD: deploy the minimal app early, then verify sign-in and the persistent storage configuration before investing in desktop packaging.
+
+## 1. Create the application
+
+1. In Laravel Cloud, create an application from the `WyattCast44/terra-laravel-rust` repository, on the `main` branch.
+2. Cloud detects Laravel Rust from `Cargo.toml`. The binary is named `terra`.
+3. Attach a **Postgres** database to the environment.
+4. Attach a **private** object storage bucket, and give its disk the name **`archives`**. Laravel registers it under that name, which replaces the local `archives` disk.
+
+## 2. Build and deploy commands
+
+Build commands:
+
+```shell
+cargo build --release
+npm ci && npm run build
+```
+
+Deploy commands:
+
+```shell
+terra migrate --force
+terra terra:demo-user
+```
+
+`terra:demo-user` is safe to run on every deploy: it creates the account or resets its password from the environment variables below.
+
+## 3. Environment variables
+
+Cloud sets `APP_KEY`, the listen address and the database connection. Add these:
+
+```ini
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://<your-environment>.laravel.cloud
+DB_CONNECTION=postgres
+SESSION_DRIVER=database
+CACHE_STORE=database
+DEMO_USER_EMAIL=demo@terra.test
+DEMO_USER_PASSWORD=<a hosted-only password>
+```
+
+If Cloud injects the database settings under different names, set `DATABASE_URL` to the database's connection URL. Keep the hosted `APP_KEY` and demo password separate from the desktop ones.
+
+## 4. Verify
+
+| Check | How | Pass condition |
+| --- | --- | --- |
+| Health | `GET /up` | `200` |
+| Guests are kept out | Open `/map` in a private window | Redirects to `/login` |
+| Sign-in | Sign in with the demo account | Lands on `/map` with the online basemap; pan and zoom work |
+| Wrong password | Sign in with a bad password | "These credentials do not match our records." |
+| Sign-out | Click **Sign out**, then open `/map` | Redirects to `/login` |
+| Storage works | Run `terra terra:storage-check --keep` from Cloud's command runner | "The archives disk works." |
+| Storage persists | Redeploy, then run `terra terra:storage-check --keep` again | "Found a probe from an earlier run" |
+
+Record the deployed commit, the build time, and any build or runtime issues. The PRD asks for them in step 5.
+
+## Not yet verified
+
+This revision was built and tested without access to Laravel Cloud. The release build, migrations, demo account, storage check and browser sign-in flow were run locally against PostgreSQL 16 in production mode. These Cloud-specific points still need confirming on the first deploy:
+
+- That Cloud's Rust builder honours `rust-toolchain.toml` (1.100.1). Laravel Rust needs 1.99 or later.
+- The database variable names Cloud injects for an attached Postgres database.
+- That the bucket's disk name in the dashboard registers as `archives`.

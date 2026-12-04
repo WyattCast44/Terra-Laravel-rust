@@ -1,0 +1,33 @@
+[package]
+name = "terra"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+description = "Terra proof of concept: one Laravel Rust app for the hosted web app and the offline macOS app."
+
+# Laravel and the tests import the application as `app`.
+[lib]
+name = "app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "terra"
+path = "src/main.rs"
+
+[dependencies]
+# Pinned to the beta the proof of concept was built against. Releases before
+# 1.0 may break APIs, so upgrade deliberately (see UPGRADE.md in the crate).
+# Postgres serves the hosted app, SQLite the packaged desktop app.
+laravel-rust = { version = "=0.2.0", default-features = false, features = [
+    "minijinja",
+    "database-postgres",
+    "database-sqlite",
+] }
+serde = { version = "1", features = ["derive"] }
+tracing = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "debuginfo"

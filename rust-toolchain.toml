@@ -1,0 +1,5 @@
+[toolchain]
+# Laravel Rust 0.2 needs Rust 1.99 or later.
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
