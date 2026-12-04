@@ -38,8 +38,10 @@ async fn a_valid_archive_is_stored_and_selected(app: Application) -> laravel::Re
     app.post("/archives")
         .acting_as(&user)
         .attach("archive", Attachment::from_path(FIXTURE))
+        .follow_redirects()
         .await
-        .assert_redirect_to("/map");
+        .assert_ok()
+        .assert_see("Saved firenze.pmtiles to Terra.");
 
     let archive = MapArchive::first_where(MapArchive::user_id.eq(user.id))
         .await?
@@ -59,7 +61,7 @@ async fn a_valid_archive_is_stored_and_selected(app: Application) -> laravel::Re
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_see("PMTiles: firenze.pmtiles")
+        .assert_see("Saved: firenze.pmtiles")
         .assert_see(&format!(
             "data-archive-url=\"/archives/{}/file\"",
             archive.id
@@ -178,4 +180,21 @@ async fn the_chosen_source_is_remembered(app: Application) -> laravel::Result<()
         .assert_see("<option value=\"online\" selected>");
 
     Ok(())
+}
+
+#[laravel::test]
+async fn opening_a_file_happens_on_the_device_and_saving_is_opt_in(app: Application) {
+    let user = user("demo@terra.test").await;
+
+    // The file input isn't submitted when a file is chosen: the page reads it
+    // locally. Saving is a separate button, hidden until a file is open, and
+    // the page knows the upload limit so it can say when a file is too large
+    // to save.
+    app.get("/map")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("Open PMTiles…")
+        .assert_see("id=\"archive-save\" type=\"submit\" hidden")
+        .assert_see(&format!("data-max-bytes=\"{}\"", 512 * 1024 * 1024));
 }

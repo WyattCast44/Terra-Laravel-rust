@@ -88,7 +88,13 @@ pub async fn import(
         }
     }
 
-    Ok(Redirect::to("/map").with("status", format!("Imported {}.", archive.name)))
+    Ok(Redirect::to("/map").with(
+        "status",
+        format!(
+            "Saved {} to Terra. It reopens next time you sign in.",
+            archive.name
+        ),
+    ))
 }
 
 #[laravel::input]
@@ -104,7 +110,7 @@ pub async fn select_source(
     Valid(form): Valid<SelectSource>,
 ) -> laravel::Result<StatusCode> {
     if form.source == "archive" && user.selected_archive_id.is_none() {
-        invalid!(source => "Import a PMTiles archive first.");
+        invalid!(source => "Save a PMTiles archive to Terra first.");
     }
 
     update!(User::query().filter(User::id.eq(user.id)) { map_source: &form.source }).await?;

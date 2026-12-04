@@ -60,8 +60,9 @@ Keep the hosted `APP_KEY` and demo password separate from the desktop ones.
 | Sign-out | Click **Sign out**, then open `/map` | Redirects to `/login` |
 | Storage works | Run `terra terra:storage-check --keep` from Cloud's command runner | "The archives disk works." |
 | Storage persists | Redeploy, then run `terra terra:storage-check --keep` again | "Found a probe from an earlier run" |
-| PMTiles import | On `/map`, import `tests/fixtures/firenze.pmtiles` | "Imported firenze.pmtiles." and the map frames Florence with street and place labels |
-| Invalid archive | Import `tests/fixtures/not-an-archive.pmtiles` | An error, then "Still using firenze.pmtiles." with the archive still selected |
+| Open locally | On `/map`, **Open PMTiles…** → `tests/fixtures/firenze.pmtiles` | The map frames Florence with street and place labels, and the network panel shows no upload |
+| Save | Click **Save to Terra** | "Saved firenze.pmtiles to Terra." and the selector shows "Saved: firenze.pmtiles" |
+| Invalid archive | **Open PMTiles…** → `tests/fixtures/not-an-archive.pmtiles` | "…isn’t a PMTiles archive Terra can read. The map hasn’t changed." |
 | Range reads | In the browser's network panel, watch the `/archives/{id}/file` requests | Every response is `206 Partial Content` with a `Content-Range` header |
 | Archive persists | Redeploy, then sign in again | The map reopens on the PMTiles archive |
 | Local style assets | In the network panel, with the PMTiles source selected | Fonts and sprites load from `/map-assets` on the app's own host |
@@ -75,7 +76,7 @@ This revision was built and tested without access to Laravel Cloud. The release 
 - That Cloud's Rust builder honours `rust-toolchain.toml` (1.100.1). Laravel Rust needs 1.99 or later.
 - The database variable names Cloud injects for an attached Postgres database.
 - That the bucket's disk name in the dashboard registers as `archives`.
-- That Cloud's edge accepts the 6.6 MB upload. The app allows archives up to 512 MB, but a proxy in front of it may set a lower limit.
+- That Cloud's edge accepts the 6.6 MB upload when saving. The app allows archives up to 512 MB, but a proxy in front of it may set a lower limit.
 - That range reads from the Cloud bucket return `206` through the app, as they do from a local disk.
 
 ## Deploy history

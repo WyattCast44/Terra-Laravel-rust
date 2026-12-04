@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::view::View;
 
 use crate::config::map::MapConfig;
+use crate::http::handlers::archives;
 use crate::models::{MapArchive, User};
 
 /// Signed-in users go to the map, everyone else to the sign-in form.
@@ -37,6 +38,12 @@ pub async fn show(user: Authenticated<User>, map: Section<MapConfig>) -> laravel
 
     Ok(view(
         "map",
-        data! { user => &*user, map => &*map, archive, source },
+        data! {
+            user => &*user,
+            map => &*map,
+            archive,
+            source,
+            max_upload_bytes => archives::MAX_MEGABYTES * 1024 * 1024,
+        },
     ))
 }

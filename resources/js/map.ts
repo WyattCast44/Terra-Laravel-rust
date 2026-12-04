@@ -1,14 +1,22 @@
 import maplibregl, { type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Protocol } from 'pmtiles';
+import { FileSource, PMTiles, Protocol, TileType } from 'pmtiles';
 import protomapsLayers from 'protomaps-themes-base';
 import '../css/app.css';
 
 /**
- * The protected map page: an online raster source and the user's imported
- * PMTiles archive. Archive tiles are read with HTTP range requests from the
- * app's own origin, and the vector style's glyphs and sprites are served
- * from /map-assets, so the archive renders with no external requests.
+ * The protected map page has three sources:
+ *
+ * - online: one raster tile server.
+ * - local: a PMTiles file opened from this device. It is read in place with
+ *   `File.slice`, so any size works and nothing is uploaded. It lasts until
+ *   the page is left.
+ * - archive: an archive the user chose to save to Terra. Its tiles are read
+ *   with HTTP range requests from the app's own origin, and it reopens on the
+ *   next visit.
+ *
+ * Vector styles take their glyphs and sprites from /map-assets, so PMTiles
+ * maps render with no external requests.
  */
 
 const container = document.getElementById('map') as HTMLDivElement;
@@ -23,22 +31,34 @@ const online = {
     maxZoom: Number(data.onlineMaxZoom ?? 19),
 };
 
-const archive = data.archiveUrl
+type Archive = {
+    url: string;
+    vector: boolean;
+    bounds: [number, number, number, number];
+};
+
+const saved: Archive | null = data.archiveUrl
     ? {
           url: `pmtiles://${origin}${data.archiveUrl}`,
           vector: data.archiveType === 'mvt',
-          minZoom: Number(data.archiveMinZoom),
-          maxZoom: Number(data.archiveMaxZoom),
           bounds: [
               Number(data.archiveWest),
               Number(data.archiveSouth),
               Number(data.archiveEast),
               Number(data.archiveNorth),
-          ] as [number, number, number, number],
+          ],
       }
     : null;
 
-type SourceId = 'online' | 'archive';
+let local: Archive | null = null;
+
+type SourceId = 'online' | 'local' | 'archive';
+
+function archiveFor(source: SourceId): Archive | null {
+    if (source === 'local') return local;
+    if (source === 'archive') return saved;
+    return null;
+}
 
 const protocol = new Protocol();
 maplibregl.addProtocol('pmtiles', protocol.tile);
@@ -59,9 +79,7 @@ function onlineStyle(): StyleSpecification {
     };
 }
 
-function archiveStyle(): StyleSpecification {
-    if (!archive) throw new Error('No archive is selected.');
-
+function archiveStyle(archive: Archive): StyleSpecification {
     if (!archive.vector) {
         return {
             version: 8,
@@ -89,7 +107,8 @@ function archiveStyle(): StyleSpecification {
 }
 
 function styleFor(source: SourceId): StyleSpecification {
-    return source === 'archive' && archive ? archiveStyle() : onlineStyle();
+    const archive = archiveFor(source);
+    return archive ? archiveStyle(archive) : onlineStyle();
 }
 
 let bannerTimer: number | undefined;
@@ -107,12 +126,13 @@ function clearError(): void {
 }
 
 const initial = (select.value as SourceId) ?? 'online';
+const initialArchive = archiveFor(initial);
 
 const map = new maplibregl.Map({
     container,
     style: styleFor(initial),
-    ...(initial === 'archive' && archive
-        ? { bounds: archive.bounds, fitBoundsOptions: { padding: 24 } }
+    ...(initialArchive
+        ? { bounds: initialArchive.bounds, fitBoundsOptions: { padding: 24 } }
         : { center: [0, 20] as [number, number], zoom: 1.5 }),
     attributionControl: { compact: true },
 });
@@ -151,13 +171,22 @@ function csrfToken(): string {
     return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
-select.addEventListener('change', () => {
-    const source = select.value as SourceId;
+function show(source: SourceId): void {
     clearError();
     map.setStyle(styleFor(source), { diff: false });
-    if (source === 'archive' && archive) {
+    const archive = archiveFor(source);
+    if (archive) {
         map.fitBounds(archive.bounds, { padding: 24, duration: 0 });
     }
+}
+
+select.addEventListener('change', () => {
+    const source = select.value as SourceId;
+    show(source);
+
+    // A file opened from this device isn't on the server, so there's nothing
+    // to remember.
+    if (source === 'local') return;
 
     // Remember the choice. A failure here only means it won't be restored.
     fetch('/map/source', {
@@ -169,4 +198,74 @@ select.addEventListener('change', () => {
         },
         body: JSON.stringify({ source }),
     }).catch(() => undefined);
+});
+
+// Opening a PMTiles file: read its header in place and show it. Nothing leaves
+// this device unless the user then chooses Save to Terra.
+const form = document.getElementById('archive-form') as HTMLFormElement;
+const input = document.getElementById('archive-input') as HTMLInputElement;
+const save = document.getElementById('archive-save') as HTMLButtonElement;
+const notice = document.getElementById('local-notice') as HTMLParagraphElement;
+const localOption = select.querySelector<HTMLOptionElement>('option[value="local"]')!;
+const maxUploadBytes = Number(save.dataset.maxBytes);
+
+function formatBytes(bytes: number): string {
+    return bytes >= 1024 ** 3
+        ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
+        : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+}
+
+async function readHeader(file: File) {
+    const archive = new PMTiles(new FileSource(file));
+    const header = await archive.getHeader();
+    if (header.tileType === TileType.Unknown) {
+        throw new Error('Unknown tile type.');
+    }
+    return { archive, header };
+}
+
+input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+
+    let opened;
+    try {
+        opened = await readHeader(file);
+    } catch {
+        input.value = '';
+        showError(`${file.name} isn’t a PMTiles archive Terra can read. The map hasn’t changed.`);
+        return;
+    }
+
+    const { archive, header } = opened;
+    protocol.add(archive);
+    local = {
+        url: `pmtiles://${archive.source.getKey()}`,
+        vector: header.tileType === TileType.Mvt,
+        bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
+    };
+
+    localOption.textContent = `This device: ${file.name}`;
+    localOption.hidden = false;
+    localOption.disabled = false;
+    select.value = 'local';
+    show('local');
+
+    const tooLarge = file.size > maxUploadBytes;
+    save.hidden = false;
+    save.disabled = tooLarge;
+    save.textContent = 'Save to Terra';
+    notice.textContent = tooLarge
+        ? `Viewing ${file.name} (${formatBytes(file.size)}) from this device. It isn’t uploaded, and at over ${formatBytes(maxUploadBytes)} it’s too large to save to Terra, so open it again next time.`
+        : `Viewing ${file.name} (${formatBytes(file.size)}) from this device. It isn’t uploaded. To reopen it next time, choose Save to Terra.`;
+    notice.hidden = false;
+});
+
+form.addEventListener('submit', (event) => {
+    if (!input.files?.length) {
+        event.preventDefault();
+        return;
+    }
+    save.disabled = true;
+    save.textContent = 'Saving…';
 });

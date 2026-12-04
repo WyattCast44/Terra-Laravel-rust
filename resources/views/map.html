@@ -12,19 +12,23 @@
         <span>Basemap</span>
         <select id="source-select">
             <option value="online" {% if source == "online" %}selected{% endif %}>Online</option>
+            <option value="local" hidden disabled></option>
             {% if archive %}
-            <option value="archive" {% if source == "archive" %}selected{% endif %}>PMTiles: {{ archive.name }}</option>
+            <option value="archive" {% if source == "archive" %}selected{% endif %}>Saved: {{ archive.name }}</option>
             {% endif %}
         </select>
     </label>
 
-    <form class="import" method="POST" action="/archives" enctype="multipart/form-data">
+    {# Opening a file reads it on this device; nothing is uploaded. Saving it
+       to Terra is a separate, explicit step that submits this form. #}
+    <form id="archive-form" class="import" method="POST" action="/archives" enctype="multipart/form-data">
         {{ csrf_field() }}
-        <label class="file">
-            <span>{{ "Replace archive" if archive else "Import PMTiles" }}</span>
-            <input type="file" name="archive" accept=".pmtiles" required>
+        <label class="file button">
+            <span>Open PMTiles…</span>
+            <input id="archive-input" class="visually-hidden" type="file" name="archive" accept=".pmtiles">
         </label>
-        <button type="submit">Import</button>
+        <button id="archive-save" type="submit" hidden
+                data-max-bytes="{{ max_upload_bytes }}">Save to Terra</button>
     </form>
 
     <span class="spacer"></span>
@@ -41,6 +45,7 @@
 <p class="notice" role="status">{{ session("status") }}</p>
 {% endif %}
 
+<p id="local-notice" class="notice" role="status" hidden></p>
 <p id="map-error" class="map-error" role="status" hidden></p>
 
 <div id="map"
