@@ -91,7 +91,7 @@ Put the data folder from step 6 of "Before you start" back afterwards if you wan
 
 ## On Windows
 
-Build the installer from the same commit (`npm run desktop:build:windows`, or the workflow's Windows job), install it, then run checks 3 to 7. Translate as you go:
+Build the installer from the same commit (`npm run desktop:build:windows:cross` on the Mac, `npm run desktop:build:windows` on Windows, or the workflow's Windows job), install it, then run checks 3 to 7. Translate as you go:
 
 - The data folder is `%LOCALAPPDATA%\dev.terra.desktop`.
 - Quit by closing the window.

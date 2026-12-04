@@ -12,6 +12,33 @@ fn main() {
     println!("cargo::rerun-if-changed=.git/HEAD");
     println!("cargo::rerun-if-changed=.git/index");
     println!("cargo::rustc-env=TERRA_REVISION={}", revision());
+
+    static_vc_runtime();
+}
+
+/// On Windows (MSVC), link the Visual C++ runtime into the binary, as Tauri
+/// does for the app, so the server runs on a PC without the Visual C++
+/// Redistributable. The universal C runtime stays a system DLL: it ships
+/// with Windows 10 and 11.
+fn static_vc_runtime() {
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
+        return;
+    }
+    for lib in [
+        "libvcruntimed.lib",
+        "vcruntime.lib",
+        "vcruntimed.lib",
+        "libcmtd.lib",
+        "msvcrt.lib",
+        "msvcrtd.lib",
+        "libucrt.lib",
+        "libucrtd.lib",
+    ] {
+        println!("cargo::rustc-link-arg=/NODEFAULTLIB:{lib}");
+    }
+    for lib in ["libcmt.lib", "libvcruntime.lib", "ucrt.lib"] {
+        println!("cargo::rustc-link-arg=/DEFAULTLIB:{lib}");
+    }
 }
 
 fn revision() -> String {

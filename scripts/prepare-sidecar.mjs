@@ -1,7 +1,8 @@
 // Builds what the desktop bundle packages from this revision: the frontend
 // assets in public/build and the Terra server binary, copied to
 // src-tauri/binaries/terra-server-<target>[.exe], where Tauri expects its
-// sidecar. Node runs it the same way on macOS and Windows.
+// sidecar. Node runs it the same way on macOS and Windows, and it can build
+// the Windows sidecar on a Mac (see docs/desktop.md).
 //
 // Tauri runs it before `tauri dev` (debug) and `tauri build` (release), and
 // passes the target triple in TAURI_ENV_TARGET_TRIPLE.
@@ -26,8 +27,13 @@ const target =
 rmSync(join(root, 'public', 'hot'), { force: true });
 run('npm run build');
 
+// Building for Windows from macOS or Linux links with Microsoft's libraries
+// through cargo-xwin, as `tauri build --runner cargo-xwin` does for the app.
+const crossWindows = target.endsWith('windows-msvc') && process.platform !== 'win32';
+const cargo = crossWindows ? 'cargo xwin build' : 'cargo build';
+
 run(
-    `cargo build --locked --bin terra --target ${target}${profile === 'release' ? ' --release' : ''}`,
+    `${cargo} --locked --bin terra --target ${target}${profile === 'release' ? ' --release' : ''}`,
 );
 
 const exe = target.includes('windows') ? '.exe' : '';

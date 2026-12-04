@@ -59,6 +59,40 @@ npm run desktop:build:windows
 
 The installer is at `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\Terra_0.1.0_x64-setup.exe`. Tauri downloads NSIS the first time. Run the installer: it installs Terra for the current user and adds it to the Start menu, with no administrator prompt.
 
+## Build the Windows installer on the Mac
+
+The Mac can build the Windows installer too, so you don't have to pay for a Windows runner. Tauri calls this cross-compiling experimental. [cargo-xwin](https://github.com/rust-cross/cargo-xwin) downloads Microsoft's Windows libraries the first time (about 1 GB, kept in `~/Library/Caches/cargo-xwin`) and links with LLVM.
+
+Setup, once:
+
+```shell
+brew install nsis llvm
+cargo install --locked cargo-xwin
+rustup target add x86_64-pc-windows-msvc
+```
+
+Homebrew's LLVM isn't on `PATH` by default. Add it in the shell you build from (on Intel Macs the prefix is `/usr/local`):
+
+```shell
+export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
+```
+
+Then build:
+
+```shell
+npm ci
+npm run desktop:build:windows:cross
+```
+
+The installer is at `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Terra_0.1.0_x64-setup.exe`. Copy it to a Windows PC, or to Windows 11 on Arm in Parallels or VMware Fusion, which runs it through x64 emulation. That's fine for checking it works, but not for judging speed.
+
+`scripts/prepare-sidecar.mjs` sees it's building for Windows on another system and builds the server with `cargo xwin` too. Expect these in the output; they're harmless:
+
+- `lld-link: Cannot use debug info for 'libcmt.lib(…)' [LNK4099]`: Microsoft's debug symbols aren't downloaded.
+- `Cross-platform compilation is experimental` and `skipping signing the installer`: the build isn't signed anyway.
+
+The installer's contents are the same as a build on Windows. Both the app and the server link the Visual C++ runtime in, so the target PC doesn't need the Visual C++ Redistributable.
+
 ## Or build both on GitHub
 
 In the repository's **Actions** tab, run **Desktop app** on the branch or commit you want, and pick **both**, **macos** or **windows**. It uploads:
@@ -190,7 +224,7 @@ The open-locally, save and re-render flow was checked in Chromium against the se
 - The macOS folder picker and **Show in Finder**. On Linux, the map page opened the native picker through its narrow permission, a folder was added with it, its archive rendered and reopened after a relaunch, and the Tiles folder was created and scanned.
 - Gatekeeper behaviour for the ad-hoc signed build.
 
-Windows has had less testing than macOS. The server and the desktop app cross-compile for Windows without warnings, and the server's SQLite URL handling was checked in the driver's source. Wine wouldn't run in the test container, so nothing has run on Windows yet. Still to confirm on a Windows machine, or with the workflow's Windows job:
+Windows has had less testing than macOS. The server and the desktop app cross-compile for Windows without warnings, and `npm run desktop:build:windows:cross` built the whole installer on Linux, which uses the same tools as the Mac. The installer has the app, the server and its files, and neither executable needs a DLL beyond what Windows 10 and 11 ship with. The server's SQLite URL handling was checked in the driver's source. Wine wouldn't run in the test container, so nothing has run on Windows yet. Still to confirm on a Windows machine, or with the workflow's Windows job:
 
 - The installer build and a per-user install with no administrator prompt.
 - That the server starts with no console window, and that closing the window stops it (`tasklist | findstr terra-server`). Killing the app through the input pipe was checked on Linux.

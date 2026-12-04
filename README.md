@@ -67,16 +67,17 @@ Through Cargo, run them as `cargo run -- <command>`.
 
 ## Desktop app
 
-Build each platform's app on that platform:
+Build the apps with:
 
 ```shell
 npm ci
 npm run desktop:build:mac        # on an Apple silicon Mac: Terra.app and a .dmg
 npm run desktop:build:windows    # on x64 Windows: a per-user installer
+npm run desktop:build:windows:cross  # the same installer, built on the Mac
 npm run desktop:dev              # or run it unbundled while working on it
 ```
 
-The **Desktop app** workflow in GitHub Actions builds both from any commit. [docs/desktop.md](docs/desktop.md) covers prerequisites, how the app starts and stops, where it keeps data, opening the unsigned builds, and the verification checklist.
+The Mac can build both; the Windows installer needs a one-time setup ([docs/desktop.md](docs/desktop.md#build-the-windows-installer-on-the-mac)). The **Desktop app** workflow in GitHub Actions can also build both from any commit. [docs/desktop.md](docs/desktop.md) covers prerequisites, how the app starts and stops, where it keeps data, opening the unsigned builds, and the verification checklist.
 
 ## Tests
 

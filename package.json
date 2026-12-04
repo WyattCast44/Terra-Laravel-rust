@@ -10,7 +10,8 @@
         "desktop:dev": "tauri dev",
         "desktop:build": "tauri build",
         "desktop:build:mac": "tauri build --target aarch64-apple-darwin",
-        "desktop:build:windows": "tauri build --target x86_64-pc-windows-msvc"
+        "desktop:build:windows": "tauri build --target x86_64-pc-windows-msvc",
+        "desktop:build:windows:cross": "tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis"
     },
     "dependencies": {
         "maplibre-gl": "^5.0.0",
