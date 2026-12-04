@@ -12,6 +12,8 @@ export default defineConfig({
         }),
     ],
     build: {
+        // Clear old bundles, so the desktop app doesn't package them.
+        emptyOutDir: true,
         // MapLibre is one ~1 MB chunk; it loads once from disk or cache.
         chunkSizeWarningLimit: 1200,
     },

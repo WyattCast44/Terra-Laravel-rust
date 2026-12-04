@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod folders;
 mod server;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +28,12 @@ struct Desktop {
 fn main() {
     let app = tauri::Builder::default()
         .manage(Desktop::default())
-        .invoke_handler(tauri::generate_handler![retry])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            retry,
+            folders::pick_tile_folder,
+            folders::show_folder
+        ])
         .setup(|app| {
             let origin = app.state::<Desktop>().origin.clone();
 

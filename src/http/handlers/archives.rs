@@ -5,6 +5,10 @@ use laravel::prelude::*;
 use laravel::storage::{self, FileResponse};
 use laravel::validation::invalid;
 
+use laravel::config::Section;
+
+use crate::config::tile_folders::TileFolders;
+use crate::http::handlers::tile_folders;
 use crate::models::{MapArchive, User};
 use crate::pmtiles;
 
@@ -100,17 +104,23 @@ pub async fn import(
 #[laravel::input]
 #[validate(authenticated)]
 pub struct SelectSource {
-    #[validate(required, one_of("online", "archive"))]
+    /// `online`, `archive`, or `tiles:<id>` for an archive in a folder.
+    #[validate(required, max_length(32))]
     source: String,
 }
 
 /// Remember which basemap the user picked, so it reopens after a restart.
 pub async fn select_source(
     user: Authenticated<User>,
+    folders: Section<TileFolders>,
     Valid(form): Valid<SelectSource>,
 ) -> laravel::Result<StatusCode> {
-    if form.source == "archive" && user.selected_archive_id.is_none() {
-        invalid!(source => "Save a PMTiles archive to Terra first.");
+    match form.source.as_str() {
+        "online" => {}
+        "archive" if user.selected_archive_id.is_some() => {}
+        "archive" => invalid!(source => "Save a PMTiles archive to Terra first."),
+        other if tile_folders::can_select(&user, &folders, other).await? => {}
+        _ => invalid!(source => "That basemap isn't available."),
     }
 
     update!(User::query().filter(User::id.eq(user.id)) { map_source: &form.source }).await?;

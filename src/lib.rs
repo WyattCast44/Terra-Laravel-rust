@@ -9,5 +9,6 @@ pub mod models;
 pub mod pmtiles;
 pub mod routes;
 pub mod testing;
+pub mod tiles;
 
 pub use app::configure;

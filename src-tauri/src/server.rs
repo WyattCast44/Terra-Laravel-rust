@@ -37,6 +37,11 @@ impl Paths {
         self.data.join("archives")
     }
 
+    /// The watched tile folder: archives dropped here appear on the map.
+    pub fn tiles(&self) -> PathBuf {
+        self.data.join("Tiles")
+    }
+
     fn key(&self) -> PathBuf {
         self.data.join("app.key")
     }
@@ -133,6 +138,7 @@ pub fn start(paths: &Paths) -> Result<Server, Failure> {
     for dir in [
         paths.data.clone(),
         paths.archives(),
+        paths.tiles(),
         paths.data.join("logs"),
     ] {
         fs::create_dir_all(&dir).map_err(|error| {
@@ -144,6 +150,7 @@ pub fn start(paths: &Paths) -> Result<Server, Failure> {
         })?;
     }
     rotate_log(&paths.log());
+    write_tiles_readme(&paths.tiles());
 
     let first_run = !paths.database().exists();
     let key = load_or_create_key(paths)?;
@@ -332,6 +339,8 @@ fn command(paths: &Paths, key: &str, port: Option<u16>) -> Command {
         .env("QUEUE_CONNECTION", "sync")
         .env("ARCHIVE_PATH", paths.archives())
         .env("REGISTRATION_ENABLED", "true")
+        .env("TILE_FOLDERS_ENABLED", "true")
+        .env("TILE_FOLDER", paths.tiles())
         .env("TERRA_PARENT_PID", std::process::id().to_string());
 
     if !key.is_empty() {
@@ -349,6 +358,24 @@ fn sqlite_url(path: &Path) -> String {
         .replace('%', "%25")
         .replace(' ', "%20");
     format!("sqlite://{path}?mode=rwc")
+}
+
+/// A note in the watched folder saying what it's for. Written once, so the
+/// user can delete it.
+fn write_tiles_readme(tiles: &Path) {
+    let marker = tiles.join(".terra");
+    if marker.exists() {
+        return;
+    }
+    let _ = fs::write(
+        tiles.join("About this folder.txt"),
+        "Put PMTiles archives (.pmtiles files) in this folder, or in folders inside it, \
+         and they appear in Terra's basemap list the next time the map opens or reloads.\n\n\
+         Terra reads them where they are and never changes them. To use archives kept \
+         somewhere else, such as an external drive, add that folder from the map's \
+         Folders menu instead of copying the files here.\n",
+    );
+    let _ = fs::write(marker, "");
 }
 
 fn free_port() -> std::io::Result<u16> {

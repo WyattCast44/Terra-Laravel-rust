@@ -62,10 +62,7 @@ async fn a_valid_archive_is_stored_and_selected(app: Application) -> laravel::Re
         .await
         .assert_ok()
         .assert_see("Saved: firenze.pmtiles")
-        .assert_see(&format!(
-            "data-archive-url=\"/archives/{}/file\"",
-            archive.id
-        ));
+        .assert_see(&format!("\"url\":\"/archives/{}/file\"", archive.id));
 
     Ok(())
 }

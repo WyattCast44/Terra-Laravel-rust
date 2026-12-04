@@ -12,9 +12,15 @@
         <span>Basemap</span>
         <select id="source-select">
             <option value="online" {% if source == "online" %}selected{% endif %}>Online</option>
-            <option value="local" hidden disabled></option>
             {% if archive %}
             <option value="archive" {% if source == "archive" %}selected{% endif %}>Saved: {{ archive.name }}</option>
+            {% endif %}
+            {% if folder_archives %}
+            <optgroup label="Tile folders">
+                {% for item in folder_archives %}
+                <option value="{{ item.source }}" {% if source == item.source %}selected{% endif %}>{{ item.relative_path }}</option>
+                {% endfor %}
+            </optgroup>
             {% endif %}
         </select>
     </label>
@@ -30,6 +36,60 @@
         <button id="archive-save" type="submit" hidden
                 data-max-bytes="{{ max_upload_bytes }}">Save to Terra</button>
     </form>
+
+    {% if tile_folders_enabled %}
+    {# Folders the server reads archives from in place (desktop only). #}
+    <details class="folders" {% if error("path") %}open{% endif %}>
+        <summary class="button">Folders ({{ folder_archives | length }})</summary>
+        <div class="folders-panel">
+            <p class="hint">Terra reads the <code>.pmtiles</code> files in these folders where they are. Add or remove files, then reload the map.</p>
+
+            {% for folder in folders %}
+            <section class="folder">
+                <div class="folder-head">
+                    <strong>{{ folder.name }}</strong>
+                    {% if folder.watched %}<span class="badge">Watched</span>{% endif %}
+                    <span class="spacer"></span>
+                    <button type="button" class="link desktop-only" data-reveal="{{ folder.path }}" hidden>Show in Finder</button>
+                    {% if folder.id %}
+                    <form method="POST" action="/tile-folders/{{ folder.id }}">
+                        {{ csrf_field() }}
+                        <input type="hidden" name="_method" value="DELETE">
+                        <button type="submit" class="link">Remove</button>
+                    </form>
+                    {% endif %}
+                </div>
+                <code class="path">{{ folder.path }}</code>
+                {% if folder.problem %}
+                <p class="folder-problem">{{ folder.problem }}</p>
+                {% else %}
+                <p class="muted">
+                    {% if folder.archives | length == 1 %}1 archive{% else %}{{ folder.archives | length }} archives{% endif %}{% if folder.truncated %}, showing the first 200{% endif %}
+                </p>
+                {% if folder.skipped %}
+                <ul class="skipped">
+                    {% for item in folder.skipped %}
+                    <li><code>{{ item.relative_path }}</code>: {{ item.reason }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                {% endif %}
+            </section>
+            {% endfor %}
+
+            <form id="add-folder-form" class="add-folder" method="POST" action="/tile-folders">
+                {{ csrf_field() }}
+                <label for="folder-path">Add a folder</label>
+                <div class="row">
+                    <button type="button" id="choose-folder" class="desktop-only" hidden>Choose…</button>
+                    <input id="folder-path" name="path" value="{{ old("path") }}" placeholder="~/Maps or /Volumes/Tiles" autocomplete="off">
+                    <button type="submit">Add</button>
+                </div>
+                {% if error("path") %}<p class="field-error">{{ error("path") }}</p>{% endif %}
+            </form>
+        </div>
+    </details>
+    {% endif %}
 
     <span class="spacer"></span>
     <span class="muted user">{{ user.email }}</span>
@@ -51,15 +111,6 @@
 <div id="map"
      data-online-tiles="{{ map.online_tiles }}"
      data-online-attribution="{{ map.online_attribution }}"
-     data-online-max-zoom="{{ map.online_max_zoom }}"
-     {% if archive %}
-     data-archive-url="/archives/{{ archive.id }}/file"
-     data-archive-type="{{ archive.tile_type }}"
-     data-archive-min-zoom="{{ archive.min_zoom }}"
-     data-archive-max-zoom="{{ archive.max_zoom }}"
-     data-archive-west="{{ archive.west }}"
-     data-archive-south="{{ archive.south }}"
-     data-archive-east="{{ archive.east }}"
-     data-archive-north="{{ archive.north }}"
-     {% endif %}></div>
+     data-online-max-zoom="{{ map.online_max_zoom }}"></div>
+<script type="application/json" id="pmtiles-sources">{{ pmtiles | tojson }}</script>
 {% endblock %}

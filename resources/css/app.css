@@ -137,3 +137,37 @@ a { color: var(--accent); }
 }
 
 .notice-error { color: var(--danger); }
+
+/* Tile folders (desktop): a dropdown panel under the toolbar button. */
+.folders { position: relative; }
+.folders > summary { list-style: none; background: var(--card); color: var(--accent); border: 1px solid var(--accent); }
+.folders > summary::-webkit-details-marker { display: none; }
+.folders-panel {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    z-index: 5;
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: 70vh;
+    overflow: auto;
+    padding: 0.9rem 1rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+    overflow-wrap: anywhere;
+}
+.folders-panel .hint { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--muted); }
+.folder { padding: 0.6rem 0; border-top: 1px solid var(--border); }
+.folder-head { display: flex; align-items: center; gap: 0.5rem; }
+.folder-head .spacer { flex: 1; }
+.folder-head form { margin: 0; }
+.folder .path { display: block; margin: 0.2rem 0; font-size: 0.8rem; color: var(--muted); }
+.folder p { margin: 0.2rem 0 0; font-size: 0.875rem; }
+.folder-problem { color: var(--danger); }
+.badge { padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--bg, #eef1f4); font-size: 0.75rem; color: var(--muted); }
+.skipped { margin: 0.3rem 0 0; padding-left: 1.1rem; font-size: 0.8rem; color: var(--muted); }
+.add-folder { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.add-folder label { display: block; margin-bottom: 0.35rem; font-weight: 600; font-size: 0.9rem; }
+.add-folder .row { display: flex; gap: 0.4rem; }
+.add-folder input { flex: 1; min-width: 0; }

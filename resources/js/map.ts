@@ -14,6 +14,8 @@ import '../css/app.css';
  * - archive: an archive the user chose to save to Terra. Its tiles are read
  *   with HTTP range requests from the app's own origin, and it reopens on the
  *   next visit.
+ * - tiles:<id>: an archive in a tile folder on this computer (desktop only),
+ *   which the server reads in place, also with range requests.
  *
  * Vector styles take their glyphs and sprites from /map-assets, so PMTiles
  * maps render with no external requests.
@@ -37,27 +39,27 @@ type Archive = {
     bounds: [number, number, number, number];
 };
 
-const saved: Archive | null = data.archiveUrl
-    ? {
-          url: `pmtiles://${origin}${data.archiveUrl}`,
-          vector: data.archiveType === 'mvt',
-          bounds: [
-              Number(data.archiveWest),
-              Number(data.archiveSouth),
-              Number(data.archiveEast),
-              Number(data.archiveNorth),
-          ],
-      }
-    : null;
+// The saved archive and every archive in a tile folder, keyed by the
+// selector's value ('archive' or 'tiles:<id>'). The server lists them.
+const archives = new Map<string, Archive>(
+    (
+        JSON.parse(document.getElementById('pmtiles-sources')?.textContent ?? '[]') as Array<
+            Archive & { source: string }
+        >
+    ).map(({ source, url, vector, bounds }) => [
+        source,
+        { url: `pmtiles://${origin}${url}`, vector, bounds },
+    ]),
+);
 
 let local: Archive | null = null;
 
-type SourceId = 'online' | 'local' | 'archive';
+/** 'online', 'local', 'archive', or 'tiles:<id>'. */
+type SourceId = string;
 
 function archiveFor(source: SourceId): Archive | null {
     if (source === 'local') return local;
-    if (source === 'archive') return saved;
-    return null;
+    return archives.get(source) ?? null;
 }
 
 const protocol = new Protocol();
@@ -206,7 +208,8 @@ const form = document.getElementById('archive-form') as HTMLFormElement;
 const input = document.getElementById('archive-input') as HTMLInputElement;
 const save = document.getElementById('archive-save') as HTMLButtonElement;
 const notice = document.getElementById('local-notice') as HTMLParagraphElement;
-const localOption = select.querySelector<HTMLOptionElement>('option[value="local"]')!;
+// Created when a file is first opened, so the menu has no empty row before.
+let localOption: HTMLOptionElement | null = null;
 const maxUploadBytes = Number(save.dataset.maxBytes);
 
 function formatBytes(bytes: number): string {
@@ -245,9 +248,11 @@ input.addEventListener('change', async () => {
         bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
     };
 
+    if (!localOption) {
+        localOption = new Option('', 'local');
+        select.options.add(localOption, 1);
+    }
     localOption.textContent = `This device: ${file.name}`;
-    localOption.hidden = false;
-    localOption.disabled = false;
     select.value = 'local';
     show('local');
 
@@ -269,3 +274,29 @@ form.addEventListener('submit', (event) => {
     save.disabled = true;
     save.textContent = 'Saving…';
 });
+
+// Desktop only: the Tauri app lets this page open a native folder picker and
+// show a folder in Finder. In a browser these buttons stay hidden, and a
+// folder can still be added by typing its path.
+type TauriInternals = { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> };
+const tauri = (window as unknown as { __TAURI_INTERNALS__?: TauriInternals }).__TAURI_INTERNALS__;
+
+if (tauri) {
+    document.querySelectorAll<HTMLElement>('.desktop-only').forEach((element) => (element.hidden = false));
+
+    document.querySelectorAll<HTMLButtonElement>('[data-reveal]').forEach((button) =>
+        button.addEventListener('click', () => {
+            tauri.invoke('show_folder', { path: button.dataset.reveal }).catch(() => {
+                showError('That folder couldn’t be shown in Finder.');
+            });
+        }),
+    );
+
+    document.getElementById('choose-folder')?.addEventListener('click', async () => {
+        const path = await tauri.invoke<string | null>('pick_tile_folder').catch(() => null);
+        if (!path) return;
+        const field = document.getElementById('folder-path') as HTMLInputElement;
+        field.value = path;
+        (document.getElementById('add-folder-form') as HTMLFormElement).submit();
+    });
+}

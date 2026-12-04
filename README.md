@@ -8,6 +8,7 @@ This revision covers build steps 1 to 4 of the PRD:
 - A protected MapLibre page at `/map` with a basemap selector: one configured online raster source, a PMTiles file opened from the user's device, and the archive they saved to Terra. When the online source is unavailable, the page shows a short error and the PMTiles sources stay selectable.
 - **Open PMTiles…** reads an archive in place in the browser, with `File.slice` range reads, so a tileset of any size shows on the map without being uploaded. It lasts until the user leaves the page.
 - **Save to Terra** is an explicit opt-in that uploads the open archive (up to 512 MB). The server checks the archive's header before storing anything, so an invalid file is rejected and the previous archive and selection are kept. Each user keeps one saved archive, and their basemap choice is restored after a restart or redeploy.
+- On the desktop, PMTiles archives in folders are read in place: drop files into the watched `Tiles` folder, or add folders with the native folder picker, and they're in the basemap menu at the next launch or reload. Off on the hosted app. See [docs/desktop.md](docs/desktop.md#tile-folders).
 - Saved archive reads go through an authenticated route that answers HTTP range requests (`206 Partial Content`), so opening a map reads only the directory and tiles it needs.
 - The vector style's glyphs and sprites are served from `public/map-assets`. Opened or saved, an archive renders with no external requests.
 - Everything needed to deploy to Laravel Cloud and to verify sign-in, storage and PMTiles there. See [docs/laravel-cloud.md](docs/laravel-cloud.md).
@@ -85,7 +86,8 @@ The server tests use a SQLite database at `storage/testing.sqlite` and a fake `a
 - sign-in: the health route, guest redirects, sign-in, a rejected password, the map page and sign-out
 - registration: the sign-up link, creating an account and signing in with it later, a taken email, short and mismatched passwords, and `REGISTRATION_ENABLED=false` returning `404`
 - PMTiles: saving the fixture, the opt-in save button and upload limit on the map page, rejecting an invalid file while keeping the previous selection, replacing an archive, `206` range reads, other users' archives returning `404`, and remembering the chosen source
-- the header validator's unit tests
+- tile folders: off unless enabled, scanning the watched folder (nested, hidden and invalid files), range reads by id, adding folders by path with validation, other users' folders returning `404`, removing a folder, and remembering a folder archive as the basemap
+- the header validator's unit tests and the folder id's unit tests
 
 ## Configuration
 
@@ -99,6 +101,7 @@ Everything that differs between the hosted and the desktop builds comes from the
 | `ARCHIVE_PATH` | Not used: the `archives` bucket replaces the disk | `…/Application Support/Terra/archives` |
 | `MAP_ONLINE_TILES` | A raster tile URL template | The same |
 | `REGISTRATION_ENABLED` | `true` for open sign-ups, `false` to close them | `true` |
+| `TILE_FOLDERS_ENABLED` / `TILE_FOLDER` | Unset (off) | `true` / `…/Application Support/Terra/Tiles` |
 
 The default online source is OpenStreetMap's standard tile server. That's fine for light testing under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Set `MAP_ONLINE_TILES` to another provider for anything heavier.
 
