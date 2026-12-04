@@ -39,7 +39,10 @@ SESSION_DRIVER=database
 CACHE_STORE=database
 DEMO_USER_EMAIL=demo@terra.test
 DEMO_USER_PASSWORD=<a hosted-only password>
+REGISTRATION_ENABLED=true
 ```
+
+With `REGISTRATION_ENABLED=true`, anyone who finds the URL can create an account and upload archives of up to 512 MB. Set it to `false` once the people who need accounts have them.
 
 Let Cloud set the database connection. If it injects the settings under other names, set `DATABASE_URL` to the database's connection URL (`mysql://…` or `postgres://…`). The URL's scheme picks the driver. Don't copy `DB_CONNECTION=sqlite` from `.env.example`.
 
@@ -52,6 +55,7 @@ Keep the hosted `APP_KEY` and demo password separate from the desktop ones.
 | Health | `GET /up` | `200` |
 | Guests are kept out | Open `/map` in a private window | Redirects to `/login` |
 | Sign-in | Sign in with the demo account | Lands on `/map` with the online basemap; pan and zoom work |
+| Registration | Open **Create an account** from the sign-in page and sign up | Lands on `/map` signed in as the new account |
 | Wrong password | Sign in with a bad password | "These credentials do not match our records." |
 | Sign-out | Click **Sign out**, then open `/map` | Redirects to `/login` |
 | Storage works | Run `terra terra:storage-check --keep` from Cloud's command runner | "The archives disk works." |

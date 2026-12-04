@@ -41,7 +41,7 @@ cargo run -- terra:demo-user --password 'choose-a-password'
 cargo run                               # serves http://127.0.0.1:8000
 ```
 
-Sign in as `demo@terra.test` (or your `DEMO_USER_EMAIL`) and you land on the map.
+Sign in as `demo@terra.test` (or your `DEMO_USER_EMAIL`), or create an account at `/register`. Either way you land on the map.
 
 ## The test archive
 
@@ -69,6 +69,7 @@ cargo test
 The tests use a SQLite database at `storage/testing.sqlite` and a fake `archives` disk. They cover:
 
 - sign-in: the health route, guest redirects, sign-in, a rejected password, the map page and sign-out
+- registration: the sign-up link, creating an account and signing in with it later, a taken email, short and mismatched passwords, and `REGISTRATION_ENABLED=false` returning `404`
 - PMTiles: importing the fixture, rejecting an invalid file while keeping the previous selection, replacing an archive, `206` range reads, other users' archives returning `404`, and remembering the chosen source
 - the header validator's unit tests
 
@@ -83,5 +84,10 @@ Everything that differs between the hosted and the desktop builds comes from the
 | `SERVER_HOST` / `SERVER_PORT` | Set by Cloud | `127.0.0.1` and a free port Tauri picks |
 | `ARCHIVE_PATH` | Not used: the `archives` bucket replaces the disk | `…/Application Support/Terra/archives` |
 | `MAP_ONLINE_TILES` | A raster tile URL template | The same |
+| `REGISTRATION_ENABLED` | `true` for open sign-ups, `false` to close them | `true` |
 
 The default online source is OpenStreetMap's standard tile server. That's fine for light testing under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Set `MAP_ONLINE_TILES` to another provider for anything heavier.
+
+### Registration
+
+Anyone can create an account at `/register` unless `REGISTRATION_ENABLED=false`, which removes the page and the link to it. Passwords need at least 8 characters. Sign-ups are limited to 5 per hour from one IP address. Accounts belong to one environment: a hosted account doesn't exist in the desktop app, and the other way round.

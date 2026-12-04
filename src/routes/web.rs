@@ -10,6 +10,8 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
         route.post("/login", auth::login);
+        route.get("/register", auth::show_register);
+        route.post("/register", auth::register);
     });
 
     route.middleware(Authenticate).group(|route| {

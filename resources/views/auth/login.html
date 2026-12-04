@@ -24,5 +24,9 @@
 
         <button type="submit">Sign in</button>
     </form>
+
+    {% if registration_enabled %}
+    <p class="switch muted">New to Terra? <a href="/register">Create an account</a></p>
+    {% endif %}
 </main>
 {% endblock %}

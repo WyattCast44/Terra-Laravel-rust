@@ -73,6 +73,10 @@ input.invalid { border-color: var(--danger); }
 .auth-card button { margin-top: 1rem; }
 
 .field-error { margin: 0; color: var(--danger); font-size: 0.9rem; }
+.auth-card .hint { margin: 0; font-size: 0.85rem; }
+.auth-card .switch { margin: 1.25rem 0 0; text-align: center; }
+
+a { color: var(--accent); }
 
 /* Map */
 
