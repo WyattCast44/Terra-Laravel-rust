@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Terra</title>
+    <link rel="stylesheet" href="splash.css">
+    <script src="splash.js" defer></script>
+</head>
+<body>
+    <main>
+        <h1>Terra</h1>
+
+        <section id="starting">
+            <p class="status">Starting the map server…</p>
+        </section>
+
+        <section id="failed" hidden>
+            <p id="title" class="status error">Terra couldn't start.</p>
+            <p id="message"></p>
+            <pre id="details" hidden></pre>
+            <p class="hint">The server's log is at <code id="log"></code>.</p>
+            <button id="retry" type="button">Try again</button>
+        </section>
+    </main>
+</body>
+</html>

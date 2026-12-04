@@ -1,0 +1,40 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "productName": "Terra",
+    "mainBinaryName": "terra-desktop",
+    "version": "0.1.0",
+    "identifier": "dev.terra.desktop",
+    "build": {
+        "frontendDist": "./ui",
+        "beforeDevCommand": "sh scripts/prepare-sidecar.sh debug",
+        "beforeBuildCommand": "sh scripts/prepare-sidecar.sh release"
+    },
+    "app": {
+        "windows": [],
+        "security": {
+            "csp": "default-src 'self'"
+        }
+    },
+    "bundle": {
+        "active": true,
+        "targets": ["app", "dmg"],
+        "category": "Productivity",
+        "copyright": "Synthetic demo data. Map data © OpenStreetMap contributors.",
+        "externalBin": ["binaries/terra-server"],
+        "resources": {
+            "../public/": "server/public/",
+            "../resources/views/": "server/resources/views/"
+        },
+        "icon": [
+            "icons/32x32.png",
+            "icons/128x128.png",
+            "icons/128x128@2x.png",
+            "icons/icon.icns",
+            "icons/icon.ico"
+        ],
+        "macOS": {
+            "minimumSystemVersion": "13.0",
+            "signingIdentity": "-"
+        }
+    }
+}

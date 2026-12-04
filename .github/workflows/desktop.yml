@@ -1,0 +1,52 @@
+# Builds Terra.app for Apple silicon from the chosen revision. Run it by hand
+# from the Actions tab; nothing triggers it automatically. The app is ad-hoc
+# signed, not notarized (see docs/desktop.md).
+name: Desktop app (macOS)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      - name: Install the Rust target
+        run: rustup target add aarch64-apple-darwin
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            src-tauri/target
+          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - run: npm ci
+
+      # Builds the frontend and the server (scripts/prepare-sidecar.sh), then
+      # the app around them.
+      - run: npm run tauri -- build --target aarch64-apple-darwin --bundles app
+
+      - name: Zip the app
+        run: |
+          cd src-tauri/target/aarch64-apple-darwin/release/bundle/macos
+          ditto -c -k --keepParent Terra.app "$GITHUB_WORKSPACE/Terra-${GITHUB_SHA::7}-aarch64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Terra-${{ github.sha }}-aarch64
+          path: Terra-*.zip
+          if-no-files-found: error

@@ -2,16 +2,17 @@
 
 Terra is a proof of concept: one [Laravel Rust](https://laravel.com/rust/docs) application that serves a hosted web app on Laravel Cloud and an offline macOS app packaged with Tauri, from the same source revision.
 
-This revision covers build steps 1 to 3 of the PRD:
+This revision covers build steps 1 to 4 of the PRD:
 
 - Session sign-in with a minimal server-rendered form. Guests are redirected to `/login`.
-- A protected MapLibre page at `/map` with a basemap selector: one configured online raster source and the user's imported PMTiles archive. When the online source is unavailable, the page shows a short error and the archive stays selectable.
-- PMTiles import through the browser's file input. The server checks the archive's header before storing anything, so an invalid file is rejected and the previous archive and selection are kept. Each user keeps one archive, and their basemap choice is restored after a restart or redeploy.
-- Archive reads go through an authenticated route that answers HTTP range requests (`206 Partial Content`), so opening a map reads only the directory and tiles it needs.
-- The vector style's glyphs and sprites are served from `public/map-assets`. Once imported, the archive renders with no external requests.
+- A protected MapLibre page at `/map` with a basemap selector: one configured online raster source, a PMTiles file opened from the user's device, and the archive they saved to Terra. When the online source is unavailable, the page shows a short error and the PMTiles sources stay selectable.
+- **Open PMTiles…** reads an archive in place in the browser, with `File.slice` range reads, so a tileset of any size shows on the map without being uploaded. It lasts until the user leaves the page.
+- **Save to Terra** is an explicit opt-in that uploads the open archive (up to 512 MB). The server checks the archive's header before storing anything, so an invalid file is rejected and the previous archive and selection are kept. Each user keeps one saved archive, and their basemap choice is restored after a restart or redeploy.
+- Saved archive reads go through an authenticated route that answers HTTP range requests (`206 Partial Content`), so opening a map reads only the directory and tiles it needs.
+- The vector style's glyphs and sprites are served from `public/map-assets`. Opened or saved, an archive renders with no external requests.
 - Everything needed to deploy to Laravel Cloud and to verify sign-in, storage and PMTiles there. See [docs/laravel-cloud.md](docs/laravel-cloud.md).
 
-Tauri packaging (step 4) comes next.
+- A Tauri 2 app for Apple silicon Macs that bundles the same server as a sidecar, starts it on a free loopback port, keeps its data in `~/Library/Application Support/Terra`, and stops it on quit. See [docs/desktop.md](docs/desktop.md).
 
 ## Stack
 
@@ -23,6 +24,7 @@ Tauri packaging (step 4) comes next.
 | Views | Server-rendered Jinja templates in `resources/views` |
 | Frontend | Vite 7, TypeScript, MapLibre GL JS 5 and `pmtiles` 4, all bundled locally into `public/build` |
 | PMTiles style | `protomaps-themes-base` 3.1.0 (light), which matches the fixture's basemap schema v3, with glyphs and sprites in `public/map-assets` |
+| Desktop | Tauri 2 with the Mac's WKWebView. The server runs as a sidecar (`src-tauri/`) |
 | Archives | The `archives` disk: a local directory (`ARCHIVE_PATH`), or a Laravel Cloud bucket named `archives` |
 
 The starter app usually comes with Inertia and React. This proof of concept leaves them out: the sign-in page is a plain form, and the map is one TypeScript entry point. That keeps the offline bundle small and has no CDN dependencies.
@@ -45,7 +47,7 @@ Sign in as `demo@terra.test` (or your `DEMO_USER_EMAIL`), or create an account a
 
 ## The test archive
 
-`tests/fixtures/firenze.pmtiles` is the known-good archive both builds use: a 6.6 MB Protomaps basemap extract of Florence (vector tiles, zoom 0–15). Sign in, choose it under **Import PMTiles**, and the map switches to it. [tests/fixtures/README.md](tests/fixtures/README.md) gives its source and license.
+`tests/fixtures/firenze.pmtiles` is the known-good archive both builds use: a 6.6 MB Protomaps basemap extract of Florence (vector tiles, zoom 0–15). Sign in, choose it under **Open PMTiles…**, and the map switches to it without uploading anything. Choose **Save to Terra** to keep it for next time. [tests/fixtures/README.md](tests/fixtures/README.md) gives its source and license.
 
 The archive uses Protomaps basemap schema v3, so the map renders it with the v3 style. That style draws labels, roads, buildings, land use and water, and only one icon (the town dot). POI icons would need a schema v4 archive and the current `@protomaps/basemaps` style, with its v4 sprites.
 
@@ -60,28 +62,40 @@ The archive uses Protomaps basemap schema v3, so the map renders it with the v3 
 
 Through Cargo, run them as `cargo run -- <command>`.
 
+## Desktop app
+
+On an Apple silicon Mac with the Xcode Command Line Tools:
+
+```shell
+npm ci
+npm run desktop:build    # Terra.app and a .dmg under src-tauri/target/aarch64-apple-darwin/release/bundle
+npm run desktop:dev      # or run it unbundled while working on it
+```
+
+[docs/desktop.md](docs/desktop.md) covers how it starts and stops, where it keeps data, building on GitHub instead, opening the unsigned app, and the verification checklist.
+
 ## Tests
 
 ```shell
 cargo test
 ```
 
-The tests use a SQLite database at `storage/testing.sqlite` and a fake `archives` disk. They cover:
+The server tests use a SQLite database at `storage/testing.sqlite` and a fake `archives` disk. They cover:
 
 - sign-in: the health route, guest redirects, sign-in, a rejected password, the map page and sign-out
 - registration: the sign-up link, creating an account and signing in with it later, a taken email, short and mismatched passwords, and `REGISTRATION_ENABLED=false` returning `404`
-- PMTiles: importing the fixture, rejecting an invalid file while keeping the previous selection, replacing an archive, `206` range reads, other users' archives returning `404`, and remembering the chosen source
+- PMTiles: saving the fixture, the opt-in save button and upload limit on the map page, rejecting an invalid file while keeping the previous selection, replacing an archive, `206` range reads, other users' archives returning `404`, and remembering the chosen source
 - the header validator's unit tests
 
 ## Configuration
 
 Everything that differs between the hosted and the desktop builds comes from the environment. `.env.example` lists every variable. The main ones:
 
-| Variable | Hosted (Laravel Cloud) | Desktop (Tauri, step 4) |
+| Variable | Hosted (Laravel Cloud) | Desktop (Tauri) |
 | --- | --- | --- |
-| `APP_KEY` | Set by Cloud for each environment | Generated on first launch, stored locally |
-| `DATABASE_URL` | The database Cloud attaches (MySQL or Postgres) | `sqlite://…/Application Support/Terra/terra.sqlite?mode=rwc` |
-| `SERVER_HOST` / `SERVER_PORT` | Set by Cloud | `127.0.0.1` and a free port Tauri picks |
+| `APP_KEY` | Set by Cloud for each environment | Generated on first launch, stored in `Application Support/Terra/app.key` |
+| `DATABASE_URL` | The database Cloud attaches (MySQL or Postgres) | `sqlite://…/Application%20Support/Terra/terra.sqlite?mode=rwc` |
+| `SERVER_HOST` / `SERVER_PORT` | Set by Cloud | `127.0.0.1` and a free port the app picks at launch |
 | `ARCHIVE_PATH` | Not used: the `archives` bucket replaces the disk | `…/Application Support/Terra/archives` |
 | `MAP_ONLINE_TILES` | A raster tile URL template | The same |
 | `REGISTRATION_ENABLED` | `true` for open sign-ups, `false` to close them | `true` |
