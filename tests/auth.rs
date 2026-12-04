@@ -25,7 +25,15 @@ async fn guests_are_sent_to_sign_in(app: Application) {
 
 #[laravel::test]
 async fn the_sign_in_form_renders(app: Application) {
-    app.get("/login").await.assert_ok().assert_see("Sign in");
+    app.get("/login")
+        .await
+        .assert_ok()
+        .assert_see("Sign in")
+        .assert_see(&format!(
+            "<meta name=\"terra-revision\" content=\"{}\">",
+            app::revision::REVISION
+        ))
+        .assert_see(&format!("Revision {}", app::revision::REVISION));
 }
 
 #[laravel::test]

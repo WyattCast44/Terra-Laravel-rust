@@ -7,6 +7,7 @@ mod console;
 pub mod http;
 pub mod models;
 pub mod pmtiles;
+pub mod revision;
 pub mod routes;
 pub mod testing;
 pub mod tiles;

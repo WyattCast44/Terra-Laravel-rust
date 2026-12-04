@@ -405,8 +405,9 @@ fn open_log(path: &Path) -> std::io::Result<File> {
     let mut file = OpenOptions::new().create(true).append(true).open(path)?;
     writeln!(
         file,
-        "\n--- Terra {} starting server ---",
-        env!("CARGO_PKG_VERSION")
+        "\n--- Terra {} ({}) starting server ---",
+        env!("CARGO_PKG_VERSION"),
+        env!("TERRA_REVISION")
     )?;
     Ok(file)
 }

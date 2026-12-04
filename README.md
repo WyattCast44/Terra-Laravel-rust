@@ -2,7 +2,7 @@
 
 Terra is a proof of concept: one [Laravel Rust](https://laravel.com/rust/docs) application that serves a hosted web app on Laravel Cloud and an offline macOS app packaged with Tauri, from the same source revision.
 
-This revision covers build steps 1 to 4 of the PRD:
+This revision covers build steps 1 to 4 of the PRD, and prepares step 5:
 
 - Session sign-in with a minimal server-rendered form. Guests are redirected to `/login`.
 - A protected MapLibre page at `/map` with a basemap selector: one configured online raster source, a PMTiles file opened from the user's device, and the archive they saved to Terra. When the online source is unavailable, the page shows a short error and the PMTiles sources stay selectable.
@@ -13,6 +13,7 @@ This revision covers build steps 1 to 4 of the PRD:
 - The vector style's glyphs and sprites are served from `public/map-assets`. Opened or saved, an archive renders with no external requests.
 - Everything needed to deploy to Laravel Cloud and to verify sign-in, storage and PMTiles there. See [docs/laravel-cloud.md](docs/laravel-cloud.md).
 
+- Each build shows the commit it came from (under the sign-in form, next to "Terra" on the map, and from `terra terra:about`), so the hosted and desktop apps can be matched. [docs/demo.md](docs/demo.md) is the step 5 runbook and record sheet, and `scripts/demo-info.sh` gathers the Mac's details and compares the two revisions.
 - A Tauri 2 app for Apple silicon Macs that bundles the same server as a sidecar, starts it on a free loopback port, keeps its data in `~/Library/Application Support/Terra`, and stops it on quit. See [docs/desktop.md](docs/desktop.md).
 
 ## Stack
@@ -58,6 +59,7 @@ The archive uses Protomaps basemap schema v3, so the map renders it with the v3 
 | --- | --- |
 | `terra migrate` | Creates the `users`, `sessions` and `cache` tables |
 | `terra terra:demo-user [--email] [--password]` | Creates this environment's demo account, or resets its password. Reads `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` by default. |
+| `terra terra:about` | Prints the build's source revision, environment, database driver, archive storage and tile folder setting, without secrets |
 | `terra terra:storage-check [--keep]` | Writes, reads and deletes a probe file on the `archives` disk. With `--keep`, it leaves the probe so a later run can confirm it survived a redeploy. |
 | `terra route:list` | Lists the routes |
 

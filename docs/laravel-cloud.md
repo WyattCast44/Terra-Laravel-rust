@@ -48,11 +48,25 @@ Let Cloud set the database connection. If it injects the settings under other na
 
 Keep the hosted `APP_KEY` and demo password separate from the desktop ones.
 
+<a name="the-source-revision"></a>
+### The source revision
+
+Each build records the commit it came from, from `git rev-parse` at build time. The sign-in page and the map show it, and `terra terra:about` prints it. The step 5 demo uses it to confirm the hosted and desktop apps come from the same commit.
+
+If the hosted pages show `unknown`, Cloud's builder had no Git history. Set the revision in the build command instead, using the commit Cloud is deploying:
+
+```shell
+TERRA_REVISION=<commit> cargo build --release
+```
+
+If Cloud exposes the deploying commit as a build variable, use that in place of `<commit>`. I haven't confirmed whether it does or what the variable is called.
+
 ## 4. Verify
 
 | Check | How | Pass condition |
 | --- | --- | --- |
 | Health | `GET /up` | `200` |
+| Revision | Open `/login`, or run `terra terra:about` from Cloud's command runner | The commit you deployed, not `unknown` |
 | Guests are kept out | Open `/map` in a private window | Redirects to `/login` |
 | Sign-in | Sign in with the demo account | Lands on `/map` with the online basemap; pan and zoom work |
 | Registration | Open **Create an account** from the sign-in page and sign up | Lands on `/map` signed in as the new account |
@@ -75,6 +89,7 @@ This revision was built and tested without access to Laravel Cloud. The release 
 
 - That Cloud's Rust builder honours `rust-toolchain.toml` (1.100.1). Laravel Rust needs 1.99 or later.
 - The database variable names Cloud injects for an attached Postgres database.
+- Whether Cloud's builder has Git history, so the pages show the commit rather than `unknown`.
 - That the bucket's disk name in the dashboard registers as `archives`.
 - That Cloud's edge accepts the 6.6 MB upload when saving. The app allows archives up to 512 MB, but a proxy in front of it may set a lower limit.
 - That range reads from the Cloud bucket return `206` through the app, as they do from a local disk.

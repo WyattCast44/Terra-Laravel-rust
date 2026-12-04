@@ -171,3 +171,7 @@ a { color: var(--accent); }
 .add-folder label { display: block; margin-bottom: 0.35rem; font-weight: 600; font-size: 0.9rem; }
 .add-folder .row { display: flex; gap: 0.4rem; }
 .add-folder input { flex: 1; min-width: 0; }
+
+/* The build's source revision, so the hosted and desktop apps can be matched. */
+.revision { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; }
+.auth-card .revision { margin: 1rem 0 0; text-align: center; }
